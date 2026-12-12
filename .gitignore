@@ -1,0 +1,32 @@
+# Secrets: never commit. Use .env.example as the template.
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Local runtime data (dev mail pickup, volumes)
+data/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+.idea/
+
+# Node / frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Tauri / Rust
+desktop/src-tauri/target/
+
+# Python
+__pycache__/
+.venv/

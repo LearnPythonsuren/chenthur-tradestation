@@ -1,0 +1,7 @@
+# Keep LF everywhere (dotnet format enforces end_of_line = lf), including Windows checkouts.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.woff2 binary
