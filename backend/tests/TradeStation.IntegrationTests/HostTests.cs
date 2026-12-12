@@ -67,4 +67,15 @@ public class HostTests(ApiFactory f) : IClassFixture<ApiFactory>
         Assert.Equal("nosniff", res.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("DENY", res.Headers.GetValues("X-Frame-Options").Single());
     }
+
+    [Fact]
+    public async Task Expected_client_errors_are_not_logged_as_server_errors()
+    {
+        using var client = f.CreateApiClient();
+        await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = "nope" });
+        await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "nobody@example.test", password = "Wrong-Password-123!" });
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { email = "bad", password = "", displayName = "" });
+        await client.GetAsync("/api/v1/auth/me");
+        Assert.DoesNotContain(f.Logs.Lines, l => l.StartsWith("Error ", StringComparison.Ordinal) || l.StartsWith("Critical ", StringComparison.Ordinal));
+    }
 }

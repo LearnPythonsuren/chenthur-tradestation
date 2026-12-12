@@ -58,6 +58,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ["PasswordHashing:Iterations"] = "1",
         ["RateLimiting:AuthPermitPerMinute"] = "100000",
         ["RateLimiting:LicencePermitPerMinute"] = "100000",
+        ["RateLimiting:RefreshPermitPerMinute"] = "100000",
         ["RateLimiting:GlobalPermitPerMinute"] = "100000",
         ["Logging:LogLevel:Default"] = "Information",
         ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Warning",

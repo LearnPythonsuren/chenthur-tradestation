@@ -44,7 +44,7 @@ internal static class AuthEndpoints
                     throw;
                 }
             })
-            .AllowAnonymous().RequireRateLimiting(RateLimits.Auth)
+            .AllowAnonymous().RequireRateLimiting(RateLimits.Refresh)
             .Produces<TokenResponse>();
 
         g.MapPost("/logout", async (LogoutRequest? body, AuthService auth, HttpContext http, CancellationToken ct) =>

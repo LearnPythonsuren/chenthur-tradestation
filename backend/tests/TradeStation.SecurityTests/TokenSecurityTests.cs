@@ -119,4 +119,15 @@ public class RateLimitTests(RateLimitedApiFactory f) : IClassFixture<RateLimited
         await last.ExpectErrorAsync(HttpStatusCode.TooManyRequests, "RATE_LIMITED");
         Assert.NotNull(last.Headers.RetryAfter);
     }
+
+    [Fact]
+    public async Task Token_refresh_does_not_consume_the_credential_bucket()
+    {
+        using var client = f.CreateApiClient();
+        for (var i = 0; i < 8; i++)
+        {
+            var res = await client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshRequest("not-a-real-token"));
+            Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode); // page loads in many tabs must not hit 429
+        }
+    }
 }
