@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\TradeStation.Domain\TradeStation.Domain.csproj" />
+    <ProjectReference Include="..\TradeStation.Contracts\TradeStation.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Application owns use cases. It depends on EF Core abstractions (not a provider) for queries. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TradeStation.UnitTests" />
+  </ItemGroup>
+</Project>
