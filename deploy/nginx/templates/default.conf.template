@@ -1,0 +1,78 @@
+# Chenthur TradeStation web front end.
+# Serves the single-page app and proxies /api (API) and /hubs (realtime) on the same origin.
+# Rendered at container start from TS_* environment variables (see frontend.Dockerfile).
+
+server_tokens off;
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Scheme reported by a TLS-terminating proxy in front of this container, if any; otherwise our own.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    client_max_body_size 1m;
+
+    # Recover the real client address only from proxies we trust (cloud load balancer, TLS proxy).
+    # The API rate-limits by this address, so never trust 0.0.0.0/0 here.
+    set_real_ip_from ${TS_TRUSTED_PROXY_CIDR};
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    # Docker's embedded DNS: re-resolve upstreams so restarted containers are found again.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api_upstream ${TS_API_UPSTREAM};
+    set $realtime_upstream ${TS_REALTIME_UPSTREAM};
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_read_timeout 60s;
+        proxy_pass $api_upstream;
+    }
+
+    location /hubs/ {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+        proxy_pass $realtime_upstream;
+    }
+
+    # Service health stays on the internal network; operators use the container health checks.
+    location /health/ {
+        return 404;
+    }
+
+    # Source maps are not published.
+    location ~* \.map$ {
+        return 404;
+    }
+
+    # Fingerprinted build output: cache for a year.
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

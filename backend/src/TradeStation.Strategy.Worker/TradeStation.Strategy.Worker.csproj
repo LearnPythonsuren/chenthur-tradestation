@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Worker skeleton: hosts health endpoints only until its roadmap phase implements real work. -->
+  <ItemGroup>
+    <ProjectReference Include="..\TradeStation.ServiceDefaults\TradeStation.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,51 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using TradeStation.Application.Abstractions;
+using TradeStation.Domain.Audit;
+using TradeStation.Domain.Identity;
+using TradeStation.Domain.Licensing;
+using TradeStation.Domain.Tenancy;
+
+namespace TradeStation.Infrastructure.Persistence;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IRequestContext requestContext)
+    : DbContext(options), IAppDbContext
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<TenantUser> TenantUsers => Set<TenantUser>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<UserToken> UserTokens => Set<UserToken>();
+
+    public DbSet<MfaRecoveryCode> MfaRecoveryCodes => Set<MfaRecoveryCode>();
+
+    public DbSet<Plan> Plans => Set<Plan>();
+
+    public DbSet<Licence> Licences => Set<Licence>();
+
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    /// <summary>
+    /// Tenant of the current request. Referenced by the global query filters; EF Core evaluates it per
+    /// query, so one context instance never sees another request's tenant. Null means "no tenant",
+    /// which matches no tenant-owned rows (fail closed).
+    /// </summary>
+    internal Guid? CurrentTenantId => requestContext.TenantId;
+
+    public bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        modelBuilder.Entity<Tenant>().HasQueryFilter(t => t.Id == CurrentTenantId);
+        modelBuilder.Entity<TenantUser>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Licence>().HasQueryFilter(l => l.TenantId == CurrentTenantId);
+        modelBuilder.Entity<AuditEvent>().HasQueryFilter(e => e.TenantId != null && e.TenantId == CurrentTenantId);
+    }
+}

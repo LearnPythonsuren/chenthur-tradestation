@@ -1,0 +1,21 @@
+# Keep build contexts small and free of secrets and local state.
+.git
+.github
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+data/
+backups/
+docs/
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+frontend/dist/
+frontend/coverage/
+desktop/
+python-workers/

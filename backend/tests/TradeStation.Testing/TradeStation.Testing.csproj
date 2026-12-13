@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared fixtures: an API host on an isolated PostgreSQL database per test class. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TradeStation.Api\TradeStation.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="xunit" />
+  </ItemGroup>
+</Project>
