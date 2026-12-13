@@ -73,7 +73,7 @@ market data or orders; those checks are listed so they are not forgotten.
 | --- | --- |
 | Automated execution off by default; live trading unavailable | Done (nothing can place an order) |
 | Each provider and broker integration tested against the vendor's real API, and its terms permit the use | Open (Phases 2–6) |
-| DEMO label on simulated data; no fabricated live price | Done for the shell; re-check when panels show data |
+| DEMO label on simulated data; no fabricated live price | Done: every simulated panel, the top bar and the index strip carry DEMO; outside demo mode panels say *No data connection* (unit and browser tests). Re-check when a real feed arrives |
 | Per-account risk limits, kill switch, idempotency, approval trail | Open (Phase 6) |
 | One customer's feed never served to another | Open (Phase 3 tests) |
 | Exchange time and receive time kept separate | Open (Phase 3) |

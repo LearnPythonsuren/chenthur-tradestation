@@ -4,7 +4,7 @@ Run against a live stack; nothing is mocked. They take about a minute.
 
 | Script | What it proves |
 | --- | --- |
-| `auth-flow.e2e.mjs` | In a real browser: register, verify the e-mail link, sign in, session restored after reload from the HttpOnly `SameSite=Strict` cookie with no tokens in web storage, MFA enrolment with 10 recovery codes, sign-in with an authenticator code, licence and audit pages, theme switch, a planned-module page. Fails on any browser console error, which includes Content-Security-Policy violations. |
+| `auth-flow.e2e.mjs` | In a real browser: register, verify the e-mail link, sign in to the trading workspace, check that market panels either say *No data connection* with no prices or balances, or (in demo mode) carry DEMO labels, session restored after reload from the HttpOnly `SameSite=Strict` cookie with no tokens in web storage, MFA enrolment with 10 recovery codes, sign-in with an authenticator code, licence and audit pages, theme switch, a planned-module page. Fails on any browser console error, which includes Content-Security-Policy violations. |
 | `realtime-hub.e2e.mjs` | An API access token opens the SignalR hub through the web front end (WebSocket upgrade via nginx); a request without a token is refused. |
 
 ## Run

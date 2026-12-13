@@ -60,7 +60,7 @@ export function OverviewPage() {
           </div>
           <Empty>
             No data connection. You will connect your own authorized market-data provider under Data Connections (Phase
-            2). Prices are never simulated on these screens.
+            2). Outside demo mode, prices are never simulated.
           </Empty>
         </section>
 

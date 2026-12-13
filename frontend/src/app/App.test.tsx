@@ -12,25 +12,45 @@ afterEach(() => {
 
 describe('app shell', () => {
   it('restores the session from the refresh cookie and shows status honestly', async () => {
+    const user = userEvent.setup();
     mockFetch(signedInRoutes(me()));
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'Welcome, Asha' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trading board' })).toHaveAttribute('aria-selected', 'true');
     const banner = screen.getByRole('banner');
     expect(within(banner).getByText('PAPER')).toBeInTheDocument();
     expect(within(banner).queryByText('DEMO')).not.toBeInTheDocument();
     expect(within(banner).getByText('No data connection')).toBeInTheDocument();
     expect(await within(banner).findByText(/Server connected/)).toBeInTheDocument();
-    // No fabricated prices anywhere: no currency-looking numbers on the overview.
+    // Without a data connection every panel says so; nothing invents a price, balance or order book.
+    expect(screen.getAllByText('No data connection').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText('Order entry is unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'BUY' })).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/₹\s?\d/);
+    // The workspace starts with the navigation hidden; it holds all 17 sections.
+    await user.click(within(banner).getByRole('button', { name: 'Show navigation' }));
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getAllByRole('link')).toHaveLength(17);
     expect(within(nav).queryByText('Tenants & licences')).not.toBeInTheDocument();
   });
 
-  it('labels demo mode', async () => {
+  it('labels demo mode everywhere it shows simulated data', async () => {
     mockFetch(signedInRoutes(me(), systemInfo({ demoMode: true })));
     renderApp('/');
-    expect(await within(await screen.findByRole('banner')).findByText('DEMO')).toBeInTheDocument();
+    const banner = await screen.findByRole('banner');
+    expect(await within(banner).findByText('DEMO')).toBeInTheDocument();
+    expect(await within(banner).findByText('Demo data')).toBeInTheDocument();
+    const watchlist = await screen.findByRole('region', { name: /^Watchlist/ });
+    expect(within(watchlist).getByText('DEMO')).toBeInTheDocument();
+    for (const tile of within(watchlist).getAllByRole('article')) {
+      expect(tile).toHaveAccessibleName(/^DEMO/);
+    }
+    expect(screen.getByText('Simulated values. Not market data.')).toBeInTheDocument();
+  });
+
+  it('keeps the welcome checklist on its own page', async () => {
+    mockFetch(signedInRoutes(me()));
+    renderApp('/getting-started');
+    expect(await screen.findByRole('heading', { name: 'Welcome, Asha' })).toBeInTheDocument();
   });
 
   it('shows planned modules without fake data', async () => {
@@ -51,7 +71,7 @@ describe('admin guard', () => {
   it('sends non-admins away from admin screens', async () => {
     mockFetch(signedInRoutes(me()));
     renderApp('/admin/plans');
-    expect(await screen.findByRole('heading', { name: 'Welcome, Asha' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trading board' })).toBeInTheDocument();
   });
 
   it('requires an MFA session for platform owners', async () => {
@@ -96,7 +116,7 @@ describe('sign-in with MFA', () => {
 
     await user.type(await screen.findByLabelText('Authentication code'), '123 456');
     await user.click(screen.getByRole('button', { name: 'Verify' }));
-    expect(await screen.findByRole('heading', { name: 'Welcome, Asha' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trading board' })).toBeInTheDocument();
 
     const login = calls.find((c) => c.path.endsWith('/auth/login'));
     expect(login?.body).toMatchObject({ email: 'asha@example.test', tokenDelivery: 'cookie' });

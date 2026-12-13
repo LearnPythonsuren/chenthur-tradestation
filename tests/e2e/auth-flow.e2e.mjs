@@ -40,15 +40,25 @@ try {
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { name: `Welcome, ${name}` }).waitFor();
+  await page.getByRole('tab', { name: 'Trading board' }).waitFor();
   await page.getByText('Server connected').waitFor();
   await page.getByText('Professional').first().waitFor();
-  ok('signed in; trial licence shown');
-  await shot('01-overview.png');
+  ok('signed in to the trading workspace; trial licence shown');
+  const demo = await page.getByRole('banner').getByText('DEMO', { exact: true }).isVisible();
+  if (demo) {
+    await page.getByText('Simulated values. Not market data.').waitFor();
+    ok('demo mode: simulated panels carry DEMO labels');
+  } else {
+    await page.getByText('Order entry is unavailable').waitFor();
+    const text = await page.locator('main').innerText();
+    if (/\u20b9\s?\d/.test(text)) throw new Error('a rupee amount is shown without any account or data connection');
+    ok('no data connection: panels say so and show no prices or balances');
+  }
+  await shot('01-workspace.png');
 
   // The access token lives in memory only; a reload must restore the session from the cookie.
   await page.reload();
-  await page.getByRole('heading', { name: `Welcome, ${name}` }).waitFor();
+  await page.getByRole('tab', { name: 'Trading board' }).waitFor();
   const cookie = (await context.cookies()).find((c) => c.name === 'ts_rt');
   if (!cookie?.httpOnly || cookie.sameSite !== 'Strict' || cookie.path !== '/api/v1/auth') {
     throw new Error(`refresh cookie is not hardened: ${JSON.stringify(cookie)}`);
@@ -84,7 +94,7 @@ try {
   while (currentStep() <= enrolledStep) await page.waitForTimeout(1000);
   await page.getByLabel('Authentication code').fill(totp(secret));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('heading', { name: `Welcome, ${name}` }).waitFor();
+  await page.getByRole('tab', { name: 'Trading board' }).waitFor();
   ok('signed in with password and authenticator code');
 
   await page.goto(`${BASE_URL}/settings/licence`);

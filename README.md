@@ -5,15 +5,19 @@ desktop, that runs in the cloud, on a customer's own PC, or both. Each customer 
 market-data and broker accounts; the platform never shares one customer's feed or credentials with
 another.
 
-> **Status: Phase 0 and Phase 1 complete.** The secure multi-tenant shell works: registration,
-> sign-in with two-step verification, workspaces, plans and licences, device activation and an
-> audit log. **There is no market data and no trading yet.** No price is shown, and nothing can
-> place an order. See [known limitations](docs/known-limitations.md).
+> **Status: Phase 0 and Phase 1 complete, plus the trading workspace screen.** The secure
+> multi-tenant shell works: registration, sign-in with two-step verification, workspaces, plans and
+> licences, device activation and an audit log. The home screen is a panel workspace (watchlist,
+> order ticket, market depth, charts, positions, funds, news) with resizable, saved layouts.
+> **There is no market-data provider and no real trading yet.** Without a provider every market
+> panel says *No data connection* and shows no price; nothing can place a real order. See
+> [known limitations](docs/known-limitations.md).
 
 | Phase | Scope | State |
 | --- | --- | --- |
 | 0 | Repository, build, tests, CI, Docker Compose, ADRs | Done |
 | 1 | Identity, MFA, tenants, roles, licences, devices, audit | Done |
+| – | Trading workspace screen: panels, saved layouts, browser-side demo simulator | Done (screens only; real data arrives in Phases 3–5) |
 | 2 | Provider connection framework | Next |
 | 3–4 | Market-data engine, charts and analytics | Planned |
 | 5 | Portfolio and paper trading | Planned |
@@ -49,6 +53,9 @@ The script creates `.env`, generates every secret, builds the images and starts 
    verification under *Settings → Security*:
    `docker compose run --rm api bootstrap-platform-owner --email you@example.com`
 
+To look around the workspace with simulated data, set `TS_DEMO_MODE=true` in `.env` and run
+`docker compose up -d`. Every simulated panel is then labelled **DEMO**.
+
 Back up with `scripts/backup.sh` (or `.\scripts\backup.ps1`); restore with `scripts/restore.sh`.
 
 ## Safety defaults
@@ -57,8 +64,11 @@ Back up with `scripts/backup.sh` (or `.\scripts\backup.ps1`); restore with `scri
 - A market-data key never grants permission to place orders; broker credentials are separate.
 - Secrets live only in `.env` (created per install, never committed) and are never sent to the
   browser. Stored credentials are encrypted with AES-256-GCM.
-- Demo mode (`TS_DEMO_MODE=true`) marks every screen **DEMO**; the app never shows a made-up price
-  as live.
+- Without a market-data connection, every market panel says **No data connection** and shows no
+  price or balance. Demo mode (`TS_DEMO_MODE=true`) fills the panels with fictional instruments
+  (`DEMO50`, `DEMOBANK`, …) from a simulator in the browser, labels each one **DEMO**, and
+  simulates orders in the browser only. Nothing is sent to a broker, and no made-up price is ever
+  shown as live.
 - Times are stored in UTC and shown in each workspace's timezone (default `Asia/Kolkata`). Money
   and quantities use decimals.
 

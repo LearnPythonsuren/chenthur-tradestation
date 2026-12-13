@@ -16,6 +16,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { OverviewPage } from '../features/dashboard/OverviewPage';
 import { PlannedPage } from '../features/planned/PlannedPage';
+import { WorkspacePage } from '../features/workspace/WorkspacePage';
 import { AccountSettings } from '../features/settings/AccountSettings';
 import { AuditLog } from '../features/settings/AuditLog';
 import { LicenceSettings } from '../features/settings/LicenceSettings';
@@ -42,7 +43,8 @@ export function AppRoutes() {
 
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route index element={<OverviewPage />} />
+          <Route index element={<WorkspacePage />} />
+          <Route path="/getting-started" element={<OverviewPage />} />
           {MAIN_NAV.filter((item) => item.phase).map((item) => (
             <Route key={item.path} path={item.path} element={<PlannedPage item={item} />} />
           ))}

@@ -111,3 +111,31 @@ Testing the full install found and fixed: base64 padding lost when writing `.env
 to write its tmpfs as a non-root user; a duplicate nginx timeout; an OpenTelemetry option removed
 in the current collector; Prometheus relabelling the service name; a vulnerable transitive
 cryptography package; and the realtime service listening on the wrong port in development.
+
+## Addendum: trading workspace screen
+
+Added after the gate, at the product owner's request, so the home screen matches the intended
+terminal layout. It adds no server feature and changes no gate above.
+
+- **Home screen:** workspace tabs (add, rename, close), top bar with account figures, index strip
+  and panels for watchlist, order ticket, market depth, two charts (candles and area), positions,
+  orders and closed trades, funds and margin, news, and account and connection status. Panels
+  resize with splitters (mouse or keyboard), maximise, close and add; layouts are saved per user.
+  Layout and trading can each be locked.
+- **No data connection (default):** every market panel says so and shows no price or balance; the
+  order ticket says order entry is unavailable.
+- **Demo mode:** a seeded simulator in the browser drives fictional `DEMO` instruments, and a
+  browser-side order simulator fills market, limit and stop orders and keeps positions and
+  margin. Every such panel, the top bar and the index strip carry DEMO.
+- **Money and quantities** use `Dec`, a BigInt fixed-point decimal (8 places, half-even rounding);
+  binary floating point is used only to place chart pixels.
+- **Accessibility:** panels are labelled regions, splitters are keyboard-operable separators,
+  charts have a table view and keyboard crosshair, rising and falling values carry ▲/▼ and a sign
+  as well as colour, and both themes' colours were contrast- and colour-blind-checked.
+
+Checks: `npm run format:check && npm run lint && npm run typecheck && npm test && npm run build`
+pass with 46 frontend tests (decimal maths, simulator, order simulator, layout model and the
+workspace page). `tests/e2e` now has 14 checks; the new one confirms that market panels show
+*No data connection* and no prices or balances, or DEMO labels in demo mode. It passed against
+the development setup in demo mode and against the Docker stack, where the strict
+Content-Security-Policy reported no violations in either mode.

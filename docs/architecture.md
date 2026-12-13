@@ -75,7 +75,11 @@ backend/
 frontend/src/
   app/ routes, guards, navigation    components/ shell and UI kit
   features/ auth, dashboard, settings, admin, planned modules
-  services/ http client (in-memory token, single-flight refresh)    utils/ time and formatting
+  features/workspace/  trading workspace: layout model, panels, splitters, widgets, SVG charts
+    market/   MarketFeed interface; demo simulator (only when system/info reports demo mode)
+    trading/  demo order simulator (browser only; never reaches a broker)
+  services/ http client (in-memory token, single-flight refresh)
+  utils/    time and formatting; Dec (BigInt fixed-point decimal for prices, quantities, money)
 desktop/   Tauri 2 shell (ADR 0006)
 deploy/    Dockerfiles, nginx, PostgreSQL init, monitoring
 tests/e2e  browser and realtime checks against a running stack
