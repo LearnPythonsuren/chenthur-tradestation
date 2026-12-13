@@ -101,5 +101,6 @@ export function signedInRoutes(profile: MeResponse, system: SystemInfo = systemI
     'GET /api/v1/system/info': () => json(200, system),
     'GET /api/v1/licences/current': () => json(200, licence),
     'GET /api/v1/licences/features': () => json(200, entitlements),
+    'GET /api/v1/provider-connections': () => json(200, []),
   };
 }

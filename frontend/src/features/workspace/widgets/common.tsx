@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { NoMarketData } from '../../data-connections/DataStatus';
+import { useHasLiveConnection } from '../../data-connections/model';
 import type { Dec } from '../../../utils/decimal';
 import { arrow, fmtSigned, tone } from '../format';
 import type { AssetClass } from '../market/types';
@@ -25,13 +26,10 @@ export function Change({ change, pct, dp = 2 }: { change: Dec; pct?: Dec; dp?: n
 }
 
 export function NoDataConnection({ children }: { children: React.ReactNode }) {
+  const live = useHasLiveConnection();
   return (
-    <Unavailable title="No data connection">
-      <p>{children}</p>
-      <p>
-        <Link to="/data-connections">Data Connections</Link> (Phase 2) is where you will connect your own authorized
-        provider.
-      </p>
+    <Unavailable title={live ? 'No market data yet' : 'No data connection'}>
+      <NoMarketData>{children}</NoMarketData>
     </Unavailable>
   );
 }

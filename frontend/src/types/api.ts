@@ -182,3 +182,185 @@ export interface IssueLicenceResponse {
   licence: LicenceDto;
   licenceKey: string;
 }
+
+// ---- Data connections (spec §3.3, §7.3) ----------------------------------------------------------
+// Secret field values are write-only: they are sent in requests and never appear in any response.
+
+export type ProviderEnvironment = 'Sandbox' | 'Live';
+
+export type ConnectionStatus =
+  | 'Untested'
+  | 'Verified'
+  | 'TestFailed'
+  | 'Connecting'
+  | 'Connected'
+  | 'Reconnecting'
+  | 'Disconnecting'
+  | 'Disconnected'
+  | 'Failed';
+
+export interface ProviderFieldDto {
+  key: string;
+  label: string;
+  /** "text" values are returned to the client; "secret" values are write-only. */
+  kind: 'text' | 'secret';
+  required: boolean;
+  minLength: number | null;
+  maxLength: number;
+  help: string | null;
+}
+
+export interface ProviderDto {
+  code: string;
+  displayName: string;
+  type: string;
+  description: string;
+  availability: 'Available' | 'DocumentationRequired';
+  availabilityNote: string | null;
+  enabled: boolean;
+  /** Simulators that never deliver real market data. */
+  synthetic: boolean;
+  documentationUrl: string | null;
+  environments: ProviderEnvironment[];
+  fields: ProviderFieldDto[];
+}
+
+export interface SegmentCapabilityDto {
+  code: string;
+  name: string;
+  dataTypes: string[];
+}
+
+export interface ExchangeCapabilityDto {
+  code: string;
+  name: string;
+  segments: SegmentCapabilityDto[];
+}
+
+/** Null means the vendor does not publish that limit. */
+export interface ProviderLimitsDto {
+  maxSessionsPerConnection: number | null;
+  maxSubscriptions: number | null;
+  maxSubscriptionsPerRequest: number | null;
+  requestsPerSecond: number | null;
+}
+
+export interface ProviderCapabilitiesDto {
+  providerCode: string;
+  synthetic: boolean;
+  dataTypes: string[];
+  exchanges: ExchangeCapabilityDto[];
+  limits: ProviderLimitsDto;
+  supportsMultiplexedSession: boolean;
+  providesExchangeTimestamps: boolean;
+  providesSequenceNumbers: boolean;
+}
+
+export interface ConnectionTestSummaryDto {
+  testedAt: string;
+  succeeded: boolean;
+  errorCode: string | null;
+  message: string | null;
+  latencyMs: number | null;
+}
+
+export interface ConnectionErrorDto {
+  code: string;
+  message: string | null;
+  at: string;
+}
+
+export interface RateLimitDto {
+  scope: string;
+  limit: number | null;
+  remaining: number | null;
+  resetsAt: string | null;
+}
+
+export interface ProviderConnectionDto {
+  id: string;
+  providerCode: string;
+  providerName: string;
+  synthetic: boolean;
+  displayName: string;
+  environment: ProviderEnvironment;
+  status: ConnectionStatus;
+  desiredState: 'Connected' | 'Disconnected';
+  settings: Record<string, string>;
+  /** Masked hints by secret key, such as "…a1b2" (empty for short values). Never the values. */
+  credentialHints: Record<string, string>;
+  credentialsUpdatedAt: string;
+  selectedSegments: Record<string, string[]>;
+  lastTest: ConnectionTestSummaryDto | null;
+  lastConnectedAt: string | null;
+  lastDisconnectedAt: string | null;
+  lastError: ConnectionErrorDto | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProviderConnectionRequest {
+  providerCode: string;
+  displayName: string;
+  environment: ProviderEnvironment;
+  settings: Record<string, string>;
+  secrets: Record<string, string>;
+}
+
+export interface UpdateProviderConnectionRequest {
+  displayName?: string;
+  /** Exchange code to segment codes. An empty object means "every segment the account is entitled to". */
+  selectedSegments?: Record<string, string[]>;
+}
+
+export interface ReplaceProviderCredentialsRequest {
+  settings: Record<string, string>;
+  secrets: Record<string, string>;
+}
+
+export interface ConnectionTestResponse {
+  succeeded: boolean;
+  errorCode: string | null;
+  message: string | null;
+  latencyMs: number;
+  entitlementCount: number;
+  rateLimit: RateLimitDto | null;
+  connection: ProviderConnectionDto;
+}
+
+export interface ProviderConnectionHealthDto {
+  connectionId: string;
+  status: ConnectionStatus;
+  desiredState: 'Connected' | 'Disconnected';
+  /** Connect was requested but no market-data worker has picked the session up yet. */
+  waitingForWorker: boolean;
+  /** The session should be live but no worker has reported within the stale threshold. */
+  stale: boolean;
+  staleAfterSeconds: number;
+  lastHeartbeatAt: string | null;
+  heartbeatAgeSeconds: number | null;
+  lastConnectedAt: string | null;
+  lastDisconnectedAt: string | null;
+  eventsReceived: number;
+  lastEventAt: string | null;
+  reconnectAttempts: number;
+  nextRetryAt: string | null;
+  lastError: ConnectionErrorDto | null;
+  rateLimit: RateLimitDto | null;
+  lastTest: ConnectionTestSummaryDto | null;
+  accountCapabilities: ProviderCapabilitiesDto | null;
+  checkedAt: string;
+}
+
+export interface ProviderEntitlementDto {
+  id: string;
+  exchangeCode: string;
+  segmentCode: string;
+  dataType: string;
+  status: 'Active' | 'Inactive';
+  validFrom: string;
+  validTo: string | null;
+  source: 'ProviderReported' | 'Declared';
+  verifiedAt: string | null;
+  effective: boolean;
+}

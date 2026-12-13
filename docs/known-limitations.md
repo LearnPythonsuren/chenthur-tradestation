@@ -1,6 +1,6 @@
 # Known limitations
 
-Status at the end of Phase 0 and Phase 1, plus the trading workspace screen. Everything here is deliberate or deferred, not
+Status at the end of Phase 2 (and Phases 0–1 and the trading workspace screen). Everything here is deliberate or deferred, not
 hidden. Each item names where it will be fixed; "Phase n" refers to the roadmap in the master
 specification (§14).
 
@@ -8,11 +8,12 @@ specification (§14).
 
 | Area | State | Planned |
 | --- | --- | --- |
-| Market data, providers, instruments | Not started. No provider adapter exists. Outside demo mode every market panel says *No data connection* and no price is ever shown. | Phases 2–3 |
+| Market-data providers | The connection framework is built (Phase 2): catalogue, credential vault, test, connect, health, entitlements. The only adapter is the synthetic **Mock** provider. **GlobalDataFeeds** is listed as *not available yet*: no field, endpoint or message format has been guessed. | GlobalDataFeeds once its official documentation, test credentials and data-agreement confirmation are supplied |
+| Instruments, subscriptions, quotes | Not started. An open provider session carries only control and heartbeat messages; no price is shown anywhere outside demo mode. | Phase 3 |
 | Charts and analytics | The chart panel draws candles or an area line from whatever feed is present; today that is only the demo simulator. | Phase 4 |
 | Paper trading, portfolio, orders | Not started on the server. The demo order ticket is a simulator in the browser, not paper trading. | Phase 5 |
 | Broker adapters and live execution | Not started. Live trading is off and cannot be turned on: `system/info` reports `liveTradingAvailable: false`. | Phase 6 |
-| Workers (market data, history, analytics, strategy, execution) | Skeletons only: they start, report health and export telemetry, and do nothing else. | Phases 3–6 |
+| Workers (history, analytics, strategy, execution) | Skeletons only: they start, report health and export telemetry, and do nothing else. The market-data worker runs provider sessions (Phase 2). | Phases 3–6 |
 | Python workers | Folder and README only. | When a Python library gives a clear advantage |
 | Windows installer | Tauri shell builds and tests on Linux CI; no Windows installer has been built or signed. | Phase 7 |
 | Hybrid licence sync | `TS_DEPLOYMENT_MODE=Hybrid` is accepted, but a local install does not yet call a cloud licence server; licences are issued by the local API. | Phase 7 |
@@ -42,6 +43,32 @@ specification (§14).
 - **Market session status shows "unavailable"** because there is no exchange calendar yet; it
   will come from the data connection (Phase 3).
 
+## Data connections
+
+- **Only a simulator to connect to.** The Mock provider (Sandbox only) exists so the whole flow can
+  be used and tested; its sessions send synthetic heartbeats, never market data. Its API key field
+  accepts special values (`mock_bad_key`, `mock_rate_limited`, `mock_timeout`, `mock_no_derivatives`,
+  `mock_flaky`, `mock_connect_rejected`) that show each failure path. Turn it off in production with
+  `TS_MOCK_PROVIDER_ENABLED=false`.
+- **No Live environment is offered** by any adapter yet.
+- **Entitlements are what the provider reported at the last successful test.** They are not
+  re-checked on a schedule, and manually declared entitlements are not supported yet.
+- **Exchange and segment selection is stored but not used** until subscriptions arrive (Phase 3).
+- **A connect takes up to two seconds to start**: the worker polls the database (ADR 0009). If no
+  market-data worker runs, the screen says it is waiting for one.
+- **A worker paused past its 30-second lease** can overlap with the worker that took over until its
+  next heartbeat fails (ADR 0009).
+- **Testing runs inside the API request**: a slow provider holds the request for up to 15 seconds.
+  Tests and connects are limited to 20 per minute per workspace.
+- **No notification when a connection fails.** The status shows on the Data Connections page, the
+  top bar and the workspace; alerts arrive in Phase 4.
+- **Deleting a connection erases its credentials from the live tables**, but PostgreSQL keeps old
+  row versions until vacuum, and earlier backups keep the encrypted copy until they expire.
+- **Restoring a database with a different `.env`** leaves stored credentials unreadable; such
+  connections report `CREDENTIALS_UNREADABLE` and the client enters them again.
+- **Session counters are not stored per message.** The worker counts messages and records the time
+  of the last one; nothing is persisted or streamed to browsers before Phase 3.
+
 ## Identity and tenants
 
 - **No member invitations.** Each registration creates its own workspace with the user as owner.
@@ -68,7 +95,9 @@ specification (§14).
 - **Encryption keys come from configuration only.** The key ring supports versions, but DPAPI
   (Windows) and cloud KMS providers are not implemented.
 - **Data-key rotation needs a Compose override.** Compose maps only `Secrets__Keys__v1`; adding
-  `v2` means adding a variable to the API service. Re-encryption of old values is not automated.
+  `v2` means adding a variable to the API, `migrate` and market-data worker services. Re-encrypting
+  old values is one command, `rewrap-secrets` ([installation.md §7](installation.md#7-backup-and-restore)),
+  but it is not run automatically.
 - **Redis is only health-checked.** Nothing uses it yet; it is in place for SignalR backplane,
   caching and rate limits.
 - **The CSP is strict** (`style-src 'self'`, no inline scripts). The workspace charts are plain SVG

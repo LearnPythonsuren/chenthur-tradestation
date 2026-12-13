@@ -6,6 +6,7 @@ import { licenceApi } from '../../services/api';
 import { ApiError } from '../../services/http';
 import { formatDate } from '../../utils/time';
 import { useMe } from '../auth/AuthProvider';
+import { summarize, useConnections } from '../data-connections/model';
 
 export function OverviewPage() {
   const me = useMe();
@@ -13,6 +14,8 @@ export function OverviewPage() {
   const entitlements = useQuery({ queryKey: ['entitlements'], queryFn: licenceApi.features });
   const noLicence = licence.error instanceof ApiError && licence.error.status === 404;
   const enabled = Object.entries(entitlements.data?.features ?? {}).filter(([, on]) => on).length;
+  const connections = useConnections();
+  const data = summarize(connections.data ?? []);
 
   return (
     <>
@@ -56,12 +59,29 @@ export function OverviewPage() {
         <section className="card" aria-labelledby="ov-data">
           <div className="card-header">
             <h2 id="ov-data">Market data</h2>
-            <span className="badge">Not connected</span>
+            {data.connected.length > 0 ? (
+              <span className="badge badge-success">Connected</span>
+            ) : (
+              <span className="badge">Not connected</span>
+            )}
           </div>
-          <Empty>
-            No data connection. You will connect your own authorized market-data provider under Data Connections (Phase
-            2). Outside demo mode, prices are never simulated.
-          </Empty>
+          {data.total === 0 ? (
+            <Empty>
+              No data connection. Connect your own authorized market-data provider under{' '}
+              <Link to="/data-connections">Data Connections</Link>. Outside demo mode, prices are never simulated.
+            </Empty>
+          ) : (
+            <>
+              <p>
+                {data.total} data connection{data.total === 1 ? '' : 's'} set up, {data.connected.length} connected.{' '}
+                <Link to="/data-connections">Manage</Link>
+              </p>
+              <p className="muted">
+                Instrument subscriptions and quotes arrive in Phase 3. Until then no prices are shown, and nothing is
+                simulated outside demo mode.
+              </p>
+            </>
+          )}
         </section>
 
         <section className="card" aria-labelledby="ov-trading">
@@ -85,7 +105,9 @@ export function OverviewPage() {
               Workspace timezone: <span className="mono">{me.timezone}</span> (
               <Link to="/settings/organization">change</Link>)
             </li>
-            <li className="muted">Connect a data provider — Phase 2</li>
+            <li>
+              Data provider {data.connected.length > 0 ? '✓' : <Link to="/data-connections">— connect yours</Link>}
+            </li>
           </ol>
         </section>
       </div>

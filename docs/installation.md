@@ -88,8 +88,9 @@ PostgreSQL and Redis are never published. The cloud overlay refuses to start wit
 ## 5. Configuration reference
 
 `.env` is read by Docker Compose, which maps each value only to the services that need it: the
-workers get the Redis and telemetry settings, the realtime service also the JWT key, and only the
-API gets the database password and the encryption, hashing and licence keys.
+workers get the Redis and telemetry settings, the realtime service also the JWT key, the API and
+the market-data worker get the database password and the data-encryption key (the worker opens
+provider sessions with stored credentials), and only the API gets the hashing and licence keys.
 
 | `.env` variable | Service setting | Purpose |
 | --- | --- | --- |
@@ -97,6 +98,7 @@ API gets the database password and the encryption, hashing and licence keys.
 | `TS_VERSION`, `TS_IMAGE_PREFIX` | – | Image tags; point the prefix at your registry to use prebuilt images |
 | `TS_DEPLOYMENT_MODE` | `Tenancy__DeploymentMode` | `Local`, `Hybrid` or `Cloud`, recorded on new workspaces |
 | `TS_DEMO_MODE` | `Product__DemoMode` | Shows a DEMO badge everywhere; never enables live data or trading |
+| `TS_MOCK_PROVIDER_ENABLED` | `MarketData__MockProviderEnabled` | Lists the synthetic Mock data provider (default `true`, for trying Data Connections). Set `false` in production |
 | `TS_PUBLIC_URL` | `Frontend__BaseUrl` | Address in e-mail links |
 | `TS_HTTP_PORT`, `TS_BIND_ADDRESS` | – | Published web port and interface |
 | `TS_TRUSTED_PROXY_CIDR` | nginx `set_real_ip_from` | Proxies allowed to report the client address |
@@ -150,6 +152,23 @@ the database unchanged) and starts the stack again. Test a restore regularly.
 
 Schedule backups with Task Scheduler (Windows) or cron (Linux), and copy the files off the machine.
 
+### Rotating the data-encryption key
+
+Stored provider credentials and MFA secrets are encrypted with the key named by
+`SECRETS_KEY_VERSION` (ADR 0003). To rotate it:
+
+1. Back up the database and `.env`.
+2. Generate a key: `openssl rand -base64 32` (or `docker compose run --rm migrate generate-secrets`
+   and take the `Secrets__Keys__v1` value from its output).
+3. Add `SECRETS_KEY_V2=<new key>` to `.env`, set `SECRETS_KEY_VERSION=v2`, and map
+   `Secrets__Keys__v2: ${SECRETS_KEY_V2}` for the `api`, `migrate` and `marketdata-worker`
+   services in a `docker-compose.override.yml`, keeping `Secrets__Keys__v1`.
+4. `docker compose up -d`, then re-encrypt everything with the new key:
+   `docker compose run --rm migrate rewrap-secrets`. It logs how many records it re-encrypted and
+   writes a `secrets.rewrapped` audit event.
+5. Keep `SECRETS_KEY_V1` until every backup taken before the rotation has expired; a restored old
+   backup needs it.
+
 ## 8. Upgrading
 
 ```bash
@@ -177,6 +196,8 @@ data volumes** (database, Redis, monitoring).
 | "Too many requests" when signing in | Sign-in endpoints allow 10 requests per minute per address. Wait a minute. |
 | Signed out immediately when opening the app from another PC over plain http | The session cookie is `Secure`. Use https, or on a private network only set `TS_REFRESH_COOKIE_SECURE=false`. |
 | A service is `unhealthy` | `docker compose logs <service>`; the API refuses to start on missing or malformed keys and says which. |
+| A data connection stays *Waiting for the market-data worker* | `docker compose ps marketdata-worker` should be `healthy`; see `docker compose logs marketdata-worker`. |
+| A data connection reports `CREDENTIALS_UNREADABLE` | The stored credentials were encrypted with a key this installation no longer has (for example a database restored with a different `.env`). Replace the credentials on the connection's page. |
 
 ## 11. Developer setup (without Docker for the app)
 

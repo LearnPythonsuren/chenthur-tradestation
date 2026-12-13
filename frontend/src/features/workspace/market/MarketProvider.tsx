@@ -6,7 +6,7 @@ import { createDemoFeed } from './demoFeed';
 import type { MarketFeed } from './types';
 
 /**
- * Which market source the workspace shows. Until Phase 2–3 connect a customer's own provider,
+ * Which market source the workspace shows. Until Phase 3 streams quotes from a customer's own provider,
  * there are only two states: no connection (panels say so) and DEMO (simulated, labelled).
  */
 export type MarketState = { mode: 'none' } | { mode: 'demo'; feed: MarketFeed; broker: DemoBroker };

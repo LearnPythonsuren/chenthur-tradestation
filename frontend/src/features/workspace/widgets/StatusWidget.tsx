@@ -5,6 +5,7 @@ import { licenceApi, systemApi } from '../../../services/api';
 import { ApiError } from '../../../services/http';
 import { formatDate } from '../../../utils/time';
 import { useMe } from '../../auth/AuthProvider';
+import { summarize, useConnections } from '../../data-connections/model';
 import { useLiveMarket } from '../market/MarketProvider';
 import { Panel, type FrameProps } from '../Panel';
 
@@ -19,6 +20,8 @@ export function StatusWidget({ frame }: { frame: FrameProps }) {
   const system = useQuery({ queryKey: ['system-info'], queryFn: systemApi.info, refetchInterval: 60_000, retry: 1 });
   const licence = useQuery({ queryKey: ['licence', 'current'], queryFn: licenceApi.current, retry: false });
   const noLicence = licence.error instanceof ApiError && licence.error.status === 404;
+  const connections = useConnections();
+  const data = summarize(connections.data ?? []);
   return (
     <Panel title="Account & connections" {...frame}>
       <dl className="kv status-kv">
@@ -53,6 +56,15 @@ export function StatusWidget({ frame }: { frame: FrameProps }) {
             <>
               Demo simulator · updated {ago(market.feed.updatedAt())}
               <div className="muted">Simulated in this browser; no exchange time.</div>
+            </>
+          ) : data.connected.length > 0 ? (
+            <>
+              {data.connected.map((c) => c.displayName).join(', ')} connected <Link to="/data-connections">Manage</Link>
+              <div className="muted">Session open; quotes arrive with instrument subscriptions (Phase 3).</div>
+            </>
+          ) : data.total > 0 ? (
+            <>
+              {data.total} set up, none connected <Link to="/data-connections">Open</Link>
             </>
           ) : (
             <>

@@ -6,6 +6,7 @@ Run against a live stack; nothing is mocked. They take about a minute.
 | --- | --- |
 | `auth-flow.e2e.mjs` | In a real browser: register, verify the e-mail link, sign in to the trading workspace, check that market panels either say *No data connection* with no prices or balances, or (in demo mode) carry DEMO labels, session restored after reload from the HttpOnly `SameSite=Strict` cookie with no tokens in web storage, MFA enrolment with 10 recovery codes, sign-in with an authenticator code, licence and audit pages, theme switch, a planned-module page. Fails on any browser console error, which includes Content-Security-Policy violations. |
 | `realtime-hub.e2e.mjs` | An API access token opens the SignalR hub through the web front end (WebSocket upgrade via nginx); a request without a token is refused. |
+| `data-connections.e2e.mjs` | Phase 2 deliverable in a real browser: GlobalDataFeeds is listed as not available, a Mock connection is added (masked inputs, masked hint afterwards), tested (entitlements recorded), connected through the real market-data worker until heartbeats arrive, shown in the workspace top bar without any price, disconnected and deleted. Every API response is checked for the secrets. Needs `TS_MOCK_PROVIDER_ENABLED=true` (the default). |
 
 ## Run
 
@@ -27,4 +28,5 @@ Settings (environment variables):
 | `E2E_SCREENSHOTS` | not set | Folder to write screenshots to. |
 
 Each run creates new throwaway accounts (`*@example.test`). The checks hit the real sign-in rate limit
-(10 requests per minute per address), so wait a minute between back-to-back runs.
+(10 requests per minute per address); when a script is refused it waits out the minute once and
+retries, so a full run can take about three minutes.

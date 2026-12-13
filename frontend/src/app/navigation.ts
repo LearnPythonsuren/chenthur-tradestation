@@ -100,7 +100,6 @@ export const MAIN_NAV: readonly NavItem[] = [
   {
     path: '/data-connections',
     label: 'Data Connections',
-    phase: 2,
     summary: 'Connect market-data providers with your own credentials and subscriptions.',
   },
   {

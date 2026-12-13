@@ -15,6 +15,9 @@ import {
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { OverviewPage } from '../features/dashboard/OverviewPage';
+import { AddConnectionPage } from '../features/data-connections/AddConnectionPage';
+import { ConnectionDetailPage } from '../features/data-connections/ConnectionDetailPage';
+import { DataConnectionsPage } from '../features/data-connections/DataConnectionsPage';
 import { PlannedPage } from '../features/planned/PlannedPage';
 import { WorkspacePage } from '../features/workspace/WorkspacePage';
 import { AccountSettings } from '../features/settings/AccountSettings';
@@ -45,6 +48,9 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<WorkspacePage />} />
           <Route path="/getting-started" element={<OverviewPage />} />
+          <Route path="/data-connections" element={<DataConnectionsPage />} />
+          <Route path="/data-connections/new" element={<AddConnectionPage />} />
+          <Route path="/data-connections/:id" element={<ConnectionDetailPage />} />
           {MAIN_NAV.filter((item) => item.phase).map((item) => (
             <Route key={item.path} path={item.path} element={<PlannedPage item={item} />} />
           ))}

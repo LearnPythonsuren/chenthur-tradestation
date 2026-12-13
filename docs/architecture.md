@@ -1,7 +1,7 @@
 # Architecture
 
 Decisions and their reasons are in [`adr/`](adr/README.md). The OpenAPI document of the API is in
-[`api/openapi.json`](api/openapi.json) (40 operations; regenerate from a Development API at
+[`api/openapi.json`](api/openapi.json) (53 operations; regenerate from a Development API at
 `/swagger/v1/swagger.json`; Swagger UI is served at `/swagger` in Development only).
 
 ## Deployment view (Docker Compose)
@@ -15,7 +15,8 @@ flowchart LR
   subgraph data [data network - internal, no internet route]
     api["api<br/>ASP.NET Core 8"]
     rt["realtime<br/>SignalR hub"]
-    w["workers ×5<br/>(skeletons until their phase)"]
+    mdw["marketdata-worker<br/>provider sessions (leases)"]
+    w["workers ×4<br/>(skeletons until their phase)"]
     pg[("postgres 16<br/>app role, not superuser")]
     redis[("redis 7<br/>password required")]
     otel["otel-collector<br/>(monitoring profile)"]
@@ -26,15 +27,19 @@ flowchart LR
   api --> redis
   rt --> redis
   w --> redis
+  mdw --> pg
+  mdw --> redis
   api -.OTLP.-> otel
   rt -.OTLP.-> otel
   w -.OTLP.-> otel
+  mdw -.OTLP.-> otel
   migrate["migrate (one-shot)"] --> pg
   api -. starts after .-> migrate
 ```
 
 - Only `frontend` publishes a port. The API, realtime service and workers are also on the `edge`
-  network for outbound calls (SMTP now; provider and broker APIs later).
+  network for outbound calls (SMTP, and market-data provider APIs from the API's connection test
+  and the market-data worker's sessions; broker APIs later).
 - Every container runs as a non-root user; the .NET and nginx containers have read-only file
   systems, drop all Linux capabilities and set `no-new-privileges`.
 
@@ -85,7 +90,7 @@ deploy/    Dockerfiles, nginx, PostgreSQL init, monitoring
 tests/e2e  browser and realtime checks against a running stack
 ```
 
-## Data model (Phase 1)
+## Data model (Phases 1–2)
 
 | Table | Holds | Tenant-scoped |
 | --- | --- | --- |
@@ -98,6 +103,9 @@ tests/e2e  browser and realtime checks against a running stack
 | `plans` | Plan code, price (`numeric`), currency, tax, features, limits | – (platform) |
 | `licences` | Licence state machine, key hash, validity, grace, device activations | yes |
 | `audit_events` | Who did what, when, from which IP hash, with correlation ID | yes (platform events have none) |
+| `providers` | Provider catalogue synced from the registered adapters: code, availability, field schema | – (platform) |
+| `provider_connections` | A workspace's connection: provider, environment, settings, encrypted credentials (ciphertext, nonce, tag, key version), masked hints, selected segments, test result, desired state and status, session lease, health counters | yes |
+| `provider_entitlements` | Exchange, segment and data type the provider reported for the account at the last successful test, with validity | yes |
 
 Times are `timestamptz` in UTC; money is `numeric` (ADR 0007).
 
@@ -110,5 +118,37 @@ Times are `timestamptz` in UTC; money is `numeric` (ADR 0007).
 | `/api/v1/licences` | list, current, features, devices, activate, deactivate-device, heartbeat, signing-keys (JWKS) |
 | `/api/v1/admin` | plans (list, create, update), tenants, tenant licences, licences (issue, suspend, reinstate, revoke, extend), audit-events — PlatformOwner with MFA only |
 | `/api/v1/system/info` | product, version, deployment mode, demo mode, trading availability (both false) |
+| `/api/v1/providers` | list, `{code}/capabilities` — any workspace member |
+| `/api/v1/provider-connections` | list, get, health, entitlements (members); create, update, credentials (replace), test, connect, disconnect, delete (TenantOwner and IndividualClient). Secret fields are write-only |
 
 Errors always use `{"error":{"code","message","correlationId","details"}}`.
+
+## Data connections (Phase 2)
+
+Decision record: [ADR 0009](adr/0009-provider-adapters-and-session-leases.md).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant D as PostgreSQL
+  participant W as marketdata-worker
+  participant P as Provider (adapter)
+  B->>A: POST /provider-connections (settings, secrets)
+  A->>D: credentials encrypted (AES-256-GCM, bound to tenant + connection)
+  B->>A: POST /{id}/test
+  A->>P: TestConnectionAsync (15 s timeout)
+  A->>D: test result, entitlements
+  B->>A: POST /{id}/connect
+  A->>D: desired state = Connected
+  loop every 2 s
+    W->>D: claim lease (conditional UPDATE), renew with heartbeat
+  end
+  W->>P: ConnectAsync, read events
+  W->>D: status, heartbeat, counters (only while it owns the lease)
+  B->>A: GET /{id}/health (polled)
+```
+
+Adapters live in `TradeStation.Infrastructure/MarketData`. Only the synthetic `MOCK` adapter is
+implemented; GlobalDataFeeds is listed without fields or endpoints until its official
+documentation and test credentials are available.
