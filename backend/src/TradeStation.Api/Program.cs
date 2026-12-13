@@ -12,7 +12,7 @@ using TradeStation.ServiceDefaults;
 
 if (args is ["generate-secrets", ..])
 {
-    Console.Write(CliCommands.GenerateSecrets());
+    Console.Write(CliCommands.GenerateSecrets(compose: args.Contains("--compose")));
     return 0;
 }
 

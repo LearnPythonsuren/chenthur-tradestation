@@ -1,0 +1,45 @@
+# Cloud install (a VM or container host serving many customers).
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml up -d
+# Put a TLS-terminating proxy or load balancer in front of the web port and set
+# TS_TRUSTED_PROXY_CIDR to its address range. PostgreSQL and Redis are never published.
+
+services:
+  api:
+    environment:
+      Tenancy__DeploymentMode: Cloud
+      Frontend__BaseUrl: ${TS_PUBLIC_URL:?Set TS_PUBLIC_URL to the https:// address your users open}
+      Email__SmtpHost: ${SMTP_HOST:?Set SMTP_HOST and the other SMTP_* values for outgoing e-mail}
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  realtime:
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  marketdata-worker:
+    deploy: &worker-limits
+      resources:
+        limits:
+          memory: 256m
+  history-worker:
+    deploy: *worker-limits
+  analytics-worker:
+    deploy: *worker-limits
+  strategy-worker:
+    deploy: *worker-limits
+  execution-worker:
+    deploy: *worker-limits
+
+  frontend:
+    ports:
+      - "${TS_BIND_ADDRESS:-0.0.0.0}:${TS_HTTP_PORT:-8080}:8080"
+
+  postgres:
+    deploy:
+      resources:
+        limits:
+          memory: 2g

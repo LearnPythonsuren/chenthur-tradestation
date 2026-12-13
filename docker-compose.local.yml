@@ -1,0 +1,35 @@
+# Local or hybrid install on one machine (a trader's PC or an office server).
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+# Everything listens on 127.0.0.1 only. Mailpit catches outgoing e-mail so you can complete
+# registration without a mail server: open http://localhost:8025.
+
+services:
+  api:
+    environment:
+      Email__SmtpHost: ${SMTP_HOST:-mailpit}
+      Email__SmtpPort: ${SMTP_PORT:-1025}
+      Email__SmtpSecurity: ${SMTP_SECURITY:-None}
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  frontend:
+    ports:
+      - "127.0.0.1:${TS_HTTP_PORT:-8080}:8080"
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "500"
+    ports:
+      - "127.0.0.1:${TS_MAIL_UI_PORT:-8025}:8025"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - data
+      - edge
+
+  grafana:
+    ports:
+      - "127.0.0.1:${TS_GRAFANA_PORT:-3000}:3000"
