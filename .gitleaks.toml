@@ -1,0 +1,18 @@
+# Secret scanning: gitleaks' default rules, plus a narrow allowlist of strings that are known not
+# to be secrets. Add an entry only for a fixture or public test vector, never for a real value.
+title = "Chenthur TradeStation"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures, public test vectors and documentation text"
+regexTarget = "match"
+regexes = [
+  # Password used by the automated tests' throwaway accounts.
+  '''Correct-Horse-Battery-42''',
+  # RFC 6238 appendix B test secret ("12345678901234567890") in base32.
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+  # XML documentation describing the licence token format.
+  '''LicenceToken">ES256-signed''',
+]
