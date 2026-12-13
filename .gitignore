@@ -9,6 +9,7 @@
 
 # Local runtime data (dev mail pickup, volumes)
 data/
+backups/
 
 # .NET
 bin/

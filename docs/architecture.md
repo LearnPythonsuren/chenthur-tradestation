@@ -1,0 +1,110 @@
+# Architecture
+
+Decisions and their reasons are in [`adr/`](adr/README.md). The OpenAPI document of the API is in
+[`api/openapi.json`](api/openapi.json) (40 operations; regenerate from a Development API at
+`/swagger/v1/swagger.json`; Swagger UI is served at `/swagger` in Development only).
+
+## Deployment view (Docker Compose)
+
+```mermaid
+flowchart LR
+  user([Browser / Windows app]) -->|"https (TLS proxy, cloud) or http://localhost:8080"| web
+  subgraph edge [edge network]
+    web["frontend<br/>nginx: React app,<br/>/api → api, /hubs → realtime"]
+  end
+  subgraph data [data network - internal, no internet route]
+    api["api<br/>ASP.NET Core 8"]
+    rt["realtime<br/>SignalR hub"]
+    w["workers ×5<br/>(skeletons until their phase)"]
+    pg[("postgres 16<br/>app role, not superuser")]
+    redis[("redis 7<br/>password required")]
+    otel["otel-collector<br/>(monitoring profile)"]
+  end
+  web --> api
+  web --> rt
+  api --> pg
+  api --> redis
+  rt --> redis
+  w --> redis
+  api -.OTLP.-> otel
+  rt -.OTLP.-> otel
+  w -.OTLP.-> otel
+  migrate["migrate (one-shot)"] --> pg
+  api -. starts after .-> migrate
+```
+
+- Only `frontend` publishes a port. The API, realtime service and workers are also on the `edge`
+  network for outbound calls (SMTP now; provider and broker APIs later).
+- Every container runs as a non-root user; the .NET and nginx containers have read-only file
+  systems, drop all Linux capabilities and set `no-new-privileges`.
+
+## Request path and security controls
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant N as nginx (frontend)
+  participant A as API
+  participant D as PostgreSQL
+  B->>N: POST /api/v1/auth/login
+  N->>A: X-Forwarded-For (real client), X-Correlation-Id
+  A->>A: rate limit (10/min per IP), Argon2id verify, lockout
+  A->>D: session + refresh token (SHA-256), audit event
+  A-->>B: access token (body, memory only) + refresh cookie (HttpOnly, Secure, SameSite=Strict)
+  B->>N: GET /api/v1/tenant (Bearer)
+  N->>A: forward
+  A->>A: validate JWT (alg, typ, iss, aud, key), feature entitlement
+  A->>D: query with tenant filter from the token (fails closed)
+  A-->>B: data, or {error:{code,message,correlationId}}
+```
+
+## Code structure
+
+```
+backend/
+  src/
+    TradeStation.Domain           entities, state machines, rules; no dependencies
+    TradeStation.Contracts        request/response DTOs shared with tests
+    TradeStation.Application      use cases: auth, MFA, tenants, licensing, audit
+    TradeStation.Infrastructure   EF Core + migrations, crypto, JWT/JWS, e-mail, Redis
+    TradeStation.ServiceDefaults  logging, OpenTelemetry, health, security headers, correlation IDs
+    TradeStation.Api              HTTP endpoints, auth policies, rate limits, CLI commands
+    TradeStation.Realtime         SignalR hub (tenant-scoped groups)
+    TradeStation.*.Worker         market data, history, analytics, strategy, execution (skeletons)
+  tests/  Unit, Integration, Security, Contract (+ shared Testing fixture)
+frontend/src/
+  app/ routes, guards, navigation    components/ shell and UI kit
+  features/ auth, dashboard, settings, admin, planned modules
+  services/ http client (in-memory token, single-flight refresh)    utils/ time and formatting
+desktop/   Tauri 2 shell (ADR 0006)
+deploy/    Dockerfiles, nginx, PostgreSQL init, monitoring
+tests/e2e  browser and realtime checks against a running stack
+```
+
+## Data model (Phase 1)
+
+| Table | Holds | Tenant-scoped |
+| --- | --- | --- |
+| `tenants` | Workspaces: name, type, deployment mode, timezone | itself |
+| `users` | Accounts: e-mail, Argon2id hash, MFA secret (encrypted), lockout, platform role | – |
+| `tenant_users` | Membership and tenant role (TenantOwner, IndividualClient, Trader, StrategyOperator, ReadOnly) | yes |
+| `refresh_tokens` | Sessions: token hash, family, rotation chain, device, IP hash | via user |
+| `user_tokens` | E-mail verification and password-reset token hashes | via user |
+| `mfa_recovery_codes` | Recovery code hashes, single use | via user |
+| `plans` | Plan code, price (`numeric`), currency, tax, features, limits | – (platform) |
+| `licences` | Licence state machine, key hash, validity, grace, device activations | yes |
+| `audit_events` | Who did what, when, from which IP hash, with correlation ID | yes (platform events have none) |
+
+Times are `timestamptz` in UTC; money is `numeric` (ADR 0007).
+
+## API surface (v1)
+
+| Group | Endpoints |
+| --- | --- |
+| `/api/v1/auth` | register, verify-email, resend-verification, login, refresh, logout, forgot-password, reset-password, change-password, me, sessions (list, revoke), mfa (enroll, enroll/confirm, verify, disable) |
+| `/api/v1/tenant` | get, update, members, audit-events |
+| `/api/v1/licences` | list, current, features, devices, activate, deactivate-device, heartbeat, signing-keys (JWKS) |
+| `/api/v1/admin` | plans (list, create, update), tenants, tenant licences, licences (issue, suspend, reinstate, revoke, extend), audit-events — PlatformOwner with MFA only |
+| `/api/v1/system/info` | product, version, deployment mode, demo mode, trading availability (both false) |
+
+Errors always use `{"error":{"code","message","correlationId","details"}}`.
