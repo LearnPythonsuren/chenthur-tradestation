@@ -3,8 +3,17 @@
 import { BASE_URL, PASSWORD, findMailLink, ok, uniqueEmail } from './lib.mjs';
 
 const email = uniqueEmail('hub');
-const post = (route, body, headers = {}) =>
+const send = (route, body, headers) =>
   fetch(BASE_URL + route, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+// Sign-in requests are limited per address; after back-to-back scripts, wait out the window once.
+const post = async (route, body, headers = {}) => {
+  const response = await send(route, body, headers);
+  if (response.status !== 429) return response;
+  const seconds = Number(response.headers.get('retry-after')) || 60;
+  console.log(`..  rate limited on ${route}; waiting ${seconds} s`);
+  await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
+  return send(route, body, headers);
+};
 const expect = (response, status, what) => {
   if (response.status !== status) throw new Error(`${what}: expected HTTP ${status}, got ${response.status}`);
 };

@@ -13,3 +13,4 @@ one rather than editing history.
 | [0006](0006-desktop-tauri.md) | Windows desktop app with Tauri 2 around the web app | Accepted |
 | [0007](0007-money-and-time.md) | Decimal for money and quantities; UTC storage, user timezone display | Accepted |
 | [0008](0008-runtime-version.md) | Stay on .NET 8 as specified; plan the move to .NET 10 LTS | Accepted, review due |
+| [0009](0009-provider-adapters-and-session-leases.md) | Provider adapters, write-only credentials, worker-owned sessions with leases | Accepted |

@@ -19,8 +19,8 @@ export function PlannedPage({ item }: { item: NavItem }) {
         </p>
         {item.phase && item.phase > 2 && (
           <p className="muted">
-            It depends on <Link to="/data-connections">Data Connections</Link> (Phase 2) and the unified market-data
-            engine (Phase 3).
+            It depends on your <Link to="/data-connections">data connection</Link> and the unified market-data engine
+            (Phase 3).
           </p>
         )}
         {item.feature && inPlan === false && (

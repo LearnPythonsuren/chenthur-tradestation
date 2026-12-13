@@ -5,12 +5,15 @@ desktop, that runs in the cloud, on a customer's own PC, or both. Each customer 
 market-data and broker accounts; the platform never shares one customer's feed or credentials with
 another.
 
-> **Status: Phase 0 and Phase 1 complete, plus the trading workspace screen.** The secure
+> **Status: Phases 0, 1 and 2 complete, plus the trading workspace screen.** The secure
 > multi-tenant shell works: registration, sign-in with two-step verification, workspaces, plans and
-> licences, device activation and an audit log. The home screen is a panel workspace (watchlist,
-> order ticket, market depth, charts, positions, funds, news) with resizable, saved layouts.
-> **There is no market-data provider and no real trading yet.** Without a provider every market
-> panel says *No data connection* and shows no price; nothing can place a real order. See
+> licences, device activation and an audit log. Under **Data Connections** a client adds a
+> market-data provider with their own credentials (encrypted, write-only), tests it, connects, and
+> watches session health and entitlements. The home screen is a panel workspace (watchlist, order
+> ticket, market depth, charts, positions, funds, news) with resizable, saved layouts.
+> **No real market data flows yet.** The only working adapter is a synthetic Mock provider;
+> GlobalDataFeeds needs its official API documentation and test credentials first. Quotes arrive
+> with instrument subscriptions in Phase 3, and nothing can place a real order. See
 > [known limitations](docs/known-limitations.md).
 
 | Phase | Scope | State |
@@ -18,8 +21,8 @@ another.
 | 0 | Repository, build, tests, CI, Docker Compose, ADRs | Done |
 | 1 | Identity, MFA, tenants, roles, licences, devices, audit | Done |
 | – | Trading workspace screen: panels, saved layouts, browser-side demo simulator | Done (screens only; real data arrives in Phases 3–5) |
-| 2 | Provider connection framework | Next |
-| 3–4 | Market-data engine, charts and analytics | Planned |
+| 2 | Provider connection framework: registry, credential vault, capabilities, lifecycle, Mock provider, health and entitlement screens | Done (GlobalDataFeeds adapter waits for official docs and test credentials) |
+| 3–4 | Market-data engine, charts and analytics | Next: Phase 3 |
 | 5 | Portfolio and paper trading | Planned |
 | 6 | Broker integrations and controlled live execution | Planned |
 | 7 | Windows installer and hybrid deployment | Planned |
@@ -119,4 +122,5 @@ install with browser tests.
 - [Known limitations](docs/known-limitations.md)
 - [Production readiness checklist](docs/production-readiness.md)
 - [Phase 0 and 1 acceptance report](docs/milestones/phase-0-1.md)
+- [Phase 2 acceptance report](docs/milestones/phase-2.md)
 - [Repository assessment](docs/00-repository-assessment.md)

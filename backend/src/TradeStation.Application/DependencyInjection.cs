@@ -5,6 +5,7 @@ using TradeStation.Application.Admin;
 using TradeStation.Application.Auth;
 using TradeStation.Application.Common;
 using TradeStation.Application.Licensing;
+using TradeStation.Application.MarketData;
 using TradeStation.Application.Tenancy;
 using TradeStation.Application.Validation;
 
@@ -24,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<LicenceService>();
         services.AddScoped<TenantService>();
         services.AddScoped<PlatformAdminService>();
+        services.AddSingleton<ProviderCredentialVault>();
+        services.AddScoped<ProviderConnectionService>();
         services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>(ServiceLifetime.Singleton);
         return services;
     }

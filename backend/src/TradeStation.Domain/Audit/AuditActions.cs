@@ -39,4 +39,21 @@ public static class AuditActions
     public const string PlanUpdated = "plan.updated";
 
     public const string PlatformRoleGranted = "admin.platform_role.granted";
+
+    public const string ProviderConnectionCreated = "provider_connection.created";
+    public const string ProviderConnectionUpdated = "provider_connection.updated";
+    public const string ProviderConnectionCredentialsReplaced = "provider_connection.credentials_replaced";
+    public const string ProviderConnectionTested = "provider_connection.tested";
+    public const string ProviderConnectionConnectRequested = "provider_connection.connect_requested";
+    public const string ProviderConnectionDisconnectRequested = "provider_connection.disconnect_requested";
+    public const string ProviderConnectionDeleted = "provider_connection.deleted";
+    public const string ProviderConnectionLimitReached = "provider_connection.limit_reached";
+
+    // Written by the market-data worker (no user actor).
+    public const string ProviderSessionOpened = "provider_session.opened";
+    public const string ProviderSessionLost = "provider_session.lost";
+    public const string ProviderSessionFailed = "provider_session.failed";
+    public const string ProviderSessionClosed = "provider_session.closed";
+
+    public const string SecretsRewrapped = "secrets.rewrapped";
 }

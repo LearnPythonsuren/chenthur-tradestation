@@ -148,7 +148,7 @@ public sealed class MfaService(
         await db.SaveChangesAsync(ct);
     }
 
-    internal static string AssociatedData(Guid userId) => $"user:{userId:N}:mfa-totp";
+    public static string AssociatedData(Guid userId) => $"user:{userId:N}:mfa-totp";
 
     private string HashRecoveryCode(string code) =>
         hasher.HashToken("recovery:" + SecureTokens.NormalizeRecoveryCode(code));

@@ -1,3 +1,4 @@
+import { useHasLiveConnection } from '../data-connections/model';
 import { fmtPrice } from './format';
 import { DEMO_INDEX_IDS } from './market/demoFeed';
 import { useLiveMarket } from './market/MarketProvider';
@@ -6,10 +7,13 @@ import { Change } from './widgets/common';
 /** Indices and market summary (spec §8.2). */
 export function IndexStrip() {
   const market = useLiveMarket();
+  const live = useHasLiveConnection();
   if (market.mode !== 'demo') {
     return (
       <div className="index-strip" aria-label="Market summary">
-        <span className="muted">Indices: no data connection</span>
+        <span className="muted">
+          {live ? 'Indices: no market data yet (subscriptions arrive in Phase 3)' : 'Indices: no data connection'}
+        </span>
       </div>
     );
   }

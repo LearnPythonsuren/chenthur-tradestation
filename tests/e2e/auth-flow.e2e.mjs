@@ -3,7 +3,7 @@
 // Fails on any browser console error (CSP violations included) or unexpected 401.
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { BASE_URL, PASSWORD, currentStep, findMailLink, ok, totp, uniqueEmail } from './lib.mjs';
+import { BASE_URL, PASSWORD, currentStep, findMailLink, ok, submitPastRateLimit, totp, uniqueEmail } from './lib.mjs';
 
 const screenshots = process.env.E2E_SCREENSHOTS; // optional folder for screenshots
 const email = uniqueEmail('e2e');
@@ -17,7 +17,7 @@ try {
   const unauthorized = [];
   page.on('response', (r) => r.status() === 401 && unauthorized.push(new URL(r.url()).pathname));
   // Chromium logs each failed fetch as a console error; 401s are checked separately below.
-  page.on('console', (m) => m.type() === 'error' && !/status of 401/.test(m.text()) && problems.push(`console: ${m.text()}`));
+  page.on('console', (m) => m.type() === 'error' && !/status of (401|429)/.test(m.text()) && problems.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   const shot = async (file) => screenshots && page.screenshot({ path: path.join(screenshots, file) });
 
@@ -27,20 +27,25 @@ try {
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByLabel('Workspace name (optional)').fill('Iyer Capital');
   await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await page.getByRole('heading', { name: 'Check your e-mail' }).waitFor();
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Create account' }),
+    page.getByRole('heading', { name: 'Check your e-mail' }),
+  );
   ok('registered');
 
   const link = await findMailLink(email, 'verify-email');
-  await page.goto(`${BASE_URL}${link.pathname}${link.search}`);
-  await page.getByText('Your e-mail is verified').waitFor();
+  await submitPastRateLimit(
+    page,
+    () => page.goto(`${BASE_URL}${link.pathname}${link.search}`),
+    page.getByText('Your e-mail is verified'),
+  );
   ok(`verification link accepted (e-mail pointed at ${link.host})`);
 
   await page.goto(`${BASE_URL}/login`);
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('tab', { name: 'Trading board' }).waitFor();
+  await submitPastRateLimit(page, page.getByRole('button', { name: 'Sign in' }), page.getByRole('tab', { name: 'Trading board' }));
   await page.getByText('Server connected').waitFor();
   await page.getByText('Professional').first().waitFor();
   ok('signed in to the trading workspace; trial licence shown');

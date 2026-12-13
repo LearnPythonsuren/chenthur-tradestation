@@ -147,6 +147,20 @@ public sealed class User
         UpdatedAt = now;
     }
 
+    /// <summary>Re-encrypts the MFA secrets under another key version (key rotation). The secrets themselves do not change.</summary>
+    public void RewrapMfaSecrets(Func<EncryptedValue, EncryptedValue> rewrap)
+    {
+        if (MfaSecret is not null)
+        {
+            MfaSecret = rewrap(MfaSecret);
+        }
+
+        if (MfaPendingSecret is not null)
+        {
+            MfaPendingSecret = rewrap(MfaPendingSecret);
+        }
+    }
+
     public void DisableMfa(DateTimeOffset now)
     {
         MfaEnabled = false;

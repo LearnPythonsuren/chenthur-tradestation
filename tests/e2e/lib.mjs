@@ -62,3 +62,54 @@ export async function findMailLink(address, kind) {
   }
   throw new Error(`No ${kind} e-mail for ${address} in ${MAIL_SOURCE}`);
 }
+
+/**
+ * Runs a sign-in, registration or verification step and waits for the next screen. The API allows 10
+ * such requests per minute per address, so back-to-back scripts can hit the limit: then wait out the
+ * window once and repeat the step. `action` is a function, or a button locator to click.
+ */
+export async function submitPastRateLimit(page, action, next) {
+  const run = typeof action === 'function' ? action : () => action.click();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await run();
+    const limited = page.getByText('Too many requests', { exact: false });
+    const outcome = await Promise.race([
+      next.waitFor({ timeout: 30_000 }).then(() => 'next'),
+      limited.waitFor({ timeout: 30_000 }).then(() => 'limited'),
+    ]);
+    if (outcome === 'next') return;
+    console.log('..  sign-in rate limit reached; waiting a minute');
+    await sleep(61_000);
+  }
+  await next.waitFor({ timeout: 30_000 });
+}
+
+/** Registers a new account, follows the verification e-mail and signs in. Returns the e-mail address. */
+export async function registerAndSignIn(page, prefix, name = 'Asha Iyer') {
+  const email = uniqueEmail(prefix);
+  await page.goto(`${BASE_URL}/register`);
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('checkbox').check();
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Create account' }),
+    page.getByRole('heading', { name: 'Check your e-mail' }),
+  );
+  const link = await findMailLink(email, 'verify-email');
+  await submitPastRateLimit(
+    page,
+    () => page.goto(`${BASE_URL}${link.pathname}${link.search}`),
+    page.getByText('Your e-mail is verified'),
+  );
+  await page.goto(`${BASE_URL}/login`);
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Sign in' }),
+    page.getByRole('tab', { name: 'Trading board' }),
+  );
+  return email;
+}

@@ -13,7 +13,7 @@ namespace TradeStation.Api.Cli;
 /// </summary>
 internal static class CliCommands
 {
-    public static readonly string[] Names = ["migrate", "bootstrap-platform-owner", "generate-secrets"];
+    public static readonly string[] Names = ["migrate", "bootstrap-platform-owner", "generate-secrets", "rewrap-secrets"];
 
     /// <summary>
     /// Prints fresh random secrets in .env format. Needs no configuration. By default the names are
@@ -68,7 +68,15 @@ internal static class CliCommands
                 var init = sp.GetRequiredService<DatabaseInitializer>();
                 await init.MigrateAsync(CancellationToken.None);
                 await init.SeedPlansAsync(CancellationToken.None);
+                await init.SyncProvidersAsync(CancellationToken.None);
                 logger.LogInformation("Database is up to date.");
+                return 0;
+
+            case "rewrap-secrets":
+                // Key rotation: run after adding a new key version and making it active (Secrets__KeyVersion).
+                // Keep the old key configured until this has finished; then it can be removed.
+                var rewrapped = await sp.GetRequiredService<DatabaseInitializer>().RewrapSecretsAsync(CancellationToken.None);
+                logger.LogInformation("Re-encrypted {Count} record(s) under the active key version.", rewrapped);
                 return 0;
 
             case "bootstrap-platform-owner":

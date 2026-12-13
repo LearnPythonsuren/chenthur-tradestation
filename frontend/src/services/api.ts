@@ -1,6 +1,8 @@
 import type {
   AdminTenantDto,
   AuditEventDto,
+  ConnectionTestResponse,
+  CreateProviderConnectionRequest,
   DeviceDto,
   EntitlementsDto,
   IssueLicenceRequest,
@@ -13,10 +15,17 @@ import type {
   MfaEnrollResponse,
   PagedResult,
   PlanDto,
+  ProviderCapabilitiesDto,
+  ProviderConnectionDto,
+  ProviderConnectionHealthDto,
+  ProviderDto,
+  ProviderEntitlementDto,
+  ReplaceProviderCredentialsRequest,
   SessionDto,
   SystemInfo,
   TenantDto,
   TokenResponse,
+  UpdateProviderConnectionRequest,
   UpsertPlanRequest,
 } from '../types/api';
 import { describeBrowser, getDeviceId } from './device';
@@ -105,4 +114,30 @@ export const adminApi = {
     request<PagedResult<AuditEventDto>>(
       `/admin/audit-events?page=${page}&pageSize=50${tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : ''}`,
     ),
+};
+
+export const providerApi = {
+  list: () => request<ProviderDto[]>('/providers'),
+  capabilities: (code: string) =>
+    request<ProviderCapabilitiesDto>(`/providers/${encodeURIComponent(code)}/capabilities`),
+};
+
+const connectionPath = (id: string) => `/provider-connections/${encodeURIComponent(id)}`;
+
+/** Secrets go out in create and replace requests only; no response ever carries them back. */
+export const connectionApi = {
+  list: () => request<ProviderConnectionDto[]>('/provider-connections'),
+  get: (id: string) => request<ProviderConnectionDto>(connectionPath(id)),
+  create: (body: CreateProviderConnectionRequest) =>
+    request<ProviderConnectionDto>('/provider-connections', { method: 'POST', body }),
+  update: (id: string, body: UpdateProviderConnectionRequest) =>
+    request<ProviderConnectionDto>(connectionPath(id), { method: 'PATCH', body }),
+  replaceCredentials: (id: string, body: ReplaceProviderCredentialsRequest) =>
+    request<ProviderConnectionDto>(`${connectionPath(id)}/credentials`, { method: 'PUT', body }),
+  test: (id: string) => request<ConnectionTestResponse>(`${connectionPath(id)}/test`, { method: 'POST' }),
+  connect: (id: string) => request<ProviderConnectionDto>(`${connectionPath(id)}/connect`, { method: 'POST' }),
+  disconnect: (id: string) => request<ProviderConnectionDto>(`${connectionPath(id)}/disconnect`, { method: 'POST' }),
+  remove: (id: string) => request<undefined>(connectionPath(id), { method: 'DELETE' }),
+  health: (id: string) => request<ProviderConnectionHealthDto>(`${connectionPath(id)}/health`),
+  entitlements: (id: string) => request<ProviderEntitlementDto[]>(`${connectionPath(id)}/entitlements`),
 };

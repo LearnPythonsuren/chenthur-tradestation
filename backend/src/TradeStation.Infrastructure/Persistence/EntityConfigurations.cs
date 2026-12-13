@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TradeStation.Domain.Audit;
 using TradeStation.Domain.Identity;
 using TradeStation.Domain.Licensing;
+using TradeStation.Domain.MarketData;
 using TradeStation.Domain.Security;
 using TradeStation.Domain.Tenancy;
 
@@ -198,5 +199,84 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         b.HasIndex(x => x.CreatedAt);
         b.HasIndex(x => x.Action);
+    }
+}
+
+internal sealed class ProviderConfiguration : IEntityTypeConfiguration<Provider>
+{
+    public void Configure(EntityTypeBuilder<Provider> b)
+    {
+        b.ToTable("providers");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Code).HasMaxLength(50).IsRequired();
+        b.HasIndex(x => x.Code).IsUnique();
+        b.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+        b.Property(x => x.ProviderType).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.Availability).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.DocumentationUrl).HasMaxLength(500);
+        b.Property(x => x.ConfigSchema).HasColumnType("jsonb").IsRequired();
+    }
+}
+
+internal sealed class ProviderConnectionConfiguration : IEntityTypeConfiguration<ProviderConnection>
+{
+    public void Configure(EntityTypeBuilder<ProviderConnection> b)
+    {
+        // No row version: the API and the market-data worker write disjoint columns, and the worker's writes are
+        // conditional updates on desired state and lease owner (see ProviderSessionStore).
+        b.ToTable("provider_connections");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ProviderCode).HasMaxLength(50).IsRequired();
+        b.Property(x => x.DisplayName).HasMaxLength(ProviderConnection.MaxDisplayNameLength).IsRequired();
+        b.Property(x => x.Environment).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.DesiredState).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.Settings).HasColumnName("settings_json").HasJsonbConversion();
+        b.Property(x => x.CredentialHints).HasColumnName("credential_hints_json").HasJsonbConversion();
+        b.Property(x => x.SelectedSegments).HasColumnName("selected_segments_json").HasJsonbConversion();
+        b.Property(x => x.CapabilitiesJson).HasColumnType("jsonb");
+        b.Property(x => x.RateLimitJson).HasColumnType("jsonb");
+        b.Property(x => x.LastTestErrorCode).HasMaxLength(64);
+        b.Property(x => x.LastTestMessage).HasMaxLength(ProviderConnection.MaxErrorMessageLength);
+        b.Property(x => x.LastErrorCode).HasMaxLength(64);
+        b.Property(x => x.LastErrorMessage).HasMaxLength(ProviderConnection.MaxErrorMessageLength);
+        b.Property(x => x.SessionOwner).HasMaxLength(200);
+        b.OwnsOne(x => x.Credentials, o =>
+        {
+            o.Property(e => e.Ciphertext).HasColumnName("credential_ciphertext").IsRequired();
+            o.Property(e => e.Nonce).HasColumnName("credential_nonce").IsRequired();
+            o.Property(e => e.Tag).HasColumnName("credential_tag").IsRequired();
+            o.Property(e => e.KeyVersion).HasColumnName("credential_key_version").HasMaxLength(32).IsRequired();
+        });
+        b.Navigation(x => x.Credentials).IsRequired();
+        b.Ignore(x => x.IsActive);
+        b.Ignore(x => x.HasCurrentSuccessfulTest);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Provider>().WithMany().HasForeignKey(x => x.ProviderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.DisplayName }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        b.HasIndex(x => new { x.DesiredState, x.Status });
+        b.HasIndex(x => x.ProviderId);
+    }
+}
+
+internal sealed class ProviderEntitlementConfiguration : IEntityTypeConfiguration<ProviderEntitlement>
+{
+    public void Configure(EntityTypeBuilder<ProviderEntitlement> b)
+    {
+        b.ToTable("provider_entitlements");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ExchangeCode).HasMaxLength(32).IsRequired();
+        b.Property(x => x.SegmentCode).HasMaxLength(32).IsRequired();
+        b.Property(x => x.DataType).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.Source).HasConversion<string>().HasMaxLength(32);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<ProviderConnection>().WithMany().HasForeignKey(x => x.ProviderConnectionId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.ProviderConnectionId, x.ExchangeCode, x.SegmentCode, x.DataType }).IsUnique();
+        b.HasIndex(x => x.TenantId);
     }
 }

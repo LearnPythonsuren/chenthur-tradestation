@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ADMIN_NAV, MAIN_NAV } from '../app/navigation';
 import { useAuth, useMe } from '../features/auth/AuthProvider';
+import { DataStatusChip } from '../features/data-connections/DataStatus';
 import { AccountFigures } from '../features/workspace/AccountFigures';
 import { Icon } from '../features/workspace/Icon';
 import { MarketProvider, useMarket } from '../features/workspace/market/MarketProvider';
@@ -107,9 +108,7 @@ export function TopBar({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav
             <span className="dot" aria-hidden="true" /> Demo data
           </span>
         ) : (
-          <span className="status" title="Connect your own authorized provider under Data Connections (Phase 2).">
-            <span className="dot" aria-hidden="true" /> No data connection
-          </span>
+          <DataStatusChip />
         )}
       </div>
       <span

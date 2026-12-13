@@ -12,7 +12,7 @@ namespace TradeStation.ContractTests;
 
 public class OpenApiTests(ApiFactory f) : IClassFixture<ApiFactory>
 {
-    /// <summary>Spec §7.1 and §7.2, plus the admin and supporting endpoints delivered in Phase 1.</summary>
+    /// <summary>Spec §7.1, §7.2 and §7.3, plus the admin and supporting endpoints delivered in Phases 1 and 2.</summary>
     public static TheoryData<string, string> RequiredOperations => new()
     {
         { "post", "/api/v1/auth/register" },
@@ -38,6 +38,19 @@ public class OpenApiTests(ApiFactory f) : IClassFixture<ApiFactory>
         { "post", "/api/v1/admin/licences" },
         { "post", "/api/v1/admin/licences/{id}/suspend" },
         { "post", "/api/v1/admin/licences/{id}/revoke" },
+        { "get", "/api/v1/providers" },
+        { "get", "/api/v1/providers/{code}/capabilities" },
+        { "get", "/api/v1/provider-connections" },
+        { "post", "/api/v1/provider-connections" },
+        { "get", "/api/v1/provider-connections/{id}" },
+        { "patch", "/api/v1/provider-connections/{id}" },
+        { "delete", "/api/v1/provider-connections/{id}" },
+        { "put", "/api/v1/provider-connections/{id}/credentials" },
+        { "post", "/api/v1/provider-connections/{id}/test" },
+        { "post", "/api/v1/provider-connections/{id}/connect" },
+        { "post", "/api/v1/provider-connections/{id}/disconnect" },
+        { "get", "/api/v1/provider-connections/{id}/health" },
+        { "get", "/api/v1/provider-connections/{id}/entitlements" },
     };
 
     private async Task<JsonElement> DocumentAsync()
@@ -54,6 +67,21 @@ public class OpenApiTests(ApiFactory f) : IClassFixture<ApiFactory>
         var match = paths.EnumerateObject().FirstOrDefault(p => p.Name.TrimEnd('/') == path);
         Assert.True(match.Value.ValueKind == JsonValueKind.Object, $"{path} missing from OpenAPI");
         Assert.True(match.Value.TryGetProperty(method, out _), $"{method.ToUpperInvariant()} {path} missing from OpenAPI");
+    }
+
+    [Theory]
+    [InlineData("MarketData.ProviderConnectionDto")]
+    [InlineData("MarketData.ProviderConnectionHealthDto")]
+    [InlineData("MarketData.ConnectionTestResponse")]
+    [InlineData("MarketData.ProviderEntitlementDto")]
+    public async Task Data_connection_responses_have_no_secret_material(string schema)
+    {
+        var schemas = (await DocumentAsync()).GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty(schema, out var definition), $"{schema} missing from OpenAPI");
+        var names = definition.GetProperty("properties").EnumerateObject().Select(p => p.Name).ToList();
+        Assert.NotEmpty(names);
+        string[] forbidden = ["secret", "secrets", "credentials", "ciphertext", "nonce", "tag", "keyVersion", "apiKey", "password"];
+        Assert.DoesNotContain(names, n => forbidden.Contains(n, StringComparer.OrdinalIgnoreCase));
     }
 
     [Fact]
