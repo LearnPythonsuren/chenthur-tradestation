@@ -67,6 +67,23 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  desktop:
+    name: Desktop shell (Tauri; fmt, clippy, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - name: WebKitGTK headers for compiling Tauri on Linux
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev libssl-dev
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
   security:
     name: Secret and dependency scan
     runs-on: ubuntu-latest
@@ -120,6 +137,25 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health/ready)" = 404
           curl -fsS -D - -o /dev/null http://127.0.0.1:8080/ | grep -qi "content-security-policy"
           docker compose ps
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: End-to-end checks (browser and realtime hub)
+        working-directory: tests/e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          mkdir -p screenshots
+          E2E_SCREENSHOTS=screenshots npm test
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screenshots
+          path: tests/e2e/screenshots
+          if-no-files-found: ignore
       - name: Service logs
         if: failure()
         run: docker compose logs --no-color --tail 200

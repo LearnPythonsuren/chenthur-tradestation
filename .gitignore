@@ -26,6 +26,7 @@ coverage/
 
 # Tauri / Rust
 desktop/src-tauri/target/
+desktop/src-tauri/gen/
 
 # Python
 __pycache__/

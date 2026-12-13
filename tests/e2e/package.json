@@ -1,0 +1,18 @@
+{
+  "name": "chenthur-tradestation-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "End-to-end checks against a running Chenthur TradeStation stack",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node auth-flow.e2e.mjs && node realtime-hub.e2e.mjs",
+    "test:auth": "node auth-flow.e2e.mjs",
+    "test:realtime": "node realtime-hub.e2e.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}
