@@ -44,6 +44,7 @@ x-api-env: &api-env
   LicenceSigning__KeyId: ${LICENCE_SIGNING_KEY_ID:-lic-1}
   LicenceSigning__PrivateKey: ${LICENCE_SIGNING_PRIVATE_KEY:?Run scripts/setup to create .env}
   Product__DemoMode: ${TS_DEMO_MODE:-false}
+  MarketData__MockProviderEnabled: ${TS_MOCK_PROVIDER_ENABLED:-true}
   Frontend__BaseUrl: ${TS_PUBLIC_URL:-http://localhost:8080}
   Auth__RefreshCookieSecure: ${TS_REFRESH_COOKIE_SECURE:-true}
   Tenancy__DeploymentMode: ${TS_DEPLOYMENT_MODE:-Local}
@@ -157,9 +158,8 @@ services:
       redis:
         condition: service_healthy
 
-  # Worker skeletons: they host health endpoints only until their roadmap phase.
-  # Phase 3: market data and history. Phase 4/5: analytics and strategy. Phase 6: execution.
-  # Execution stays idle: automated and live order execution are off by default.
+  # Holds one provider session per connected data connection (Phase 2). It needs the database and the
+  # data-encryption keys to decrypt each client's provider credentials, and nothing else of the API's secrets.
   marketdata-worker:
     <<: *dotnet-service
     image: ${TS_IMAGE_PREFIX:-chenthur-tradestation}/marketdata-worker:${TS_VERSION:-0.1.0}
@@ -171,7 +171,18 @@ services:
         VERSION: ${TS_VERSION:-0.1.0}
     environment:
       <<: *dotnet-env
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=tradestation;Username=tradestation;Password=${APP_DB_PASSWORD:?Run scripts/setup to create .env}
+      Secrets__KeyVersion: ${SECRETS_KEY_VERSION:-v1}
+      Secrets__Keys__v1: ${SECRETS_KEY_V1:?Run scripts/setup to create .env}
+      MarketData__MockProviderEnabled: ${TS_MOCK_PROVIDER_ENABLED:-true}
     healthcheck: *dotnet-healthcheck
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Worker skeletons: they host health endpoints only until their roadmap phase.
+  # Phase 3: history. Phase 4/5: analytics and strategy. Phase 6: execution.
+  # Execution stays idle: automated and live order execution are off by default.
 
   history-worker:
     <<: *dotnet-service

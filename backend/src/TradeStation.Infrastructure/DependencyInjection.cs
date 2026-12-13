@@ -9,7 +9,9 @@ using StackExchange.Redis;
 using TradeStation.Application;
 using TradeStation.Application.Abstractions;
 using TradeStation.Application.Common;
+using TradeStation.Application.MarketData;
 using TradeStation.Infrastructure.Email;
+using TradeStation.Infrastructure.MarketData;
 using TradeStation.Infrastructure.Persistence;
 using TradeStation.Infrastructure.Security;
 
@@ -17,31 +19,12 @@ namespace TradeStation.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>Everything the API needs: <see cref="AddInfrastructureCore"/> plus identity, licensing and e-mail.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
-        services.AddApplication();
-
-        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.Section));
-        services.Configure<TenancyOptions>(configuration.GetSection(TenancyOptions.Section));
-        services.Configure<LicensingOptions>(configuration.GetSection(LicensingOptions.Section));
-        services.Configure<FrontendOptions>(configuration.GetSection(FrontendOptions.Section));
-        services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.Section));
-        services.Configure<PasswordHashingOptions>(configuration.GetSection(PasswordHashingOptions.Section));
-        services.Configure<SecretsOptions>(configuration.GetSection(SecretsOptions.Section));
-        services.Configure<HashingOptions>(configuration.GetSection(HashingOptions.Section));
-        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
-        services.Configure<LicenceSigningOptions>(configuration.GetSection(LicenceSigningOptions.Section));
-        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
-
-        var connectionString = configuration.GetConnectionString("Default")
-            ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
-        services.AddDbContext<AppDbContext>(o => ConfigureDbContext(o, connectionString));
-        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddInfrastructureCore(configuration);
         services.AddScoped<DatabaseInitializer>();
-
         services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
-        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
-        services.AddSingleton<ISecureHasher, SecureHasher>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         services.AddSingleton<ILicenceTokenService>(sp => CreateLicenceTokenService(
             sp.GetRequiredService<IOptions<LicenceSigningOptions>>().Value,
@@ -66,6 +49,44 @@ public static class DependencyInjection
                 services.AddSingleton<IEmailSender, PickupDirectoryEmailSender>();
                 break;
         }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Database, secret protection, hashing, Redis and market-data adapters: what both the API and the workers use.
+    /// Workers must also register an <see cref="IRequestContext"/>.
+    /// </summary>
+    public static IServiceCollection AddInfrastructureCore(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddApplication();
+
+        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.Section));
+        services.Configure<TenancyOptions>(configuration.GetSection(TenancyOptions.Section));
+        services.Configure<LicensingOptions>(configuration.GetSection(LicensingOptions.Section));
+        services.Configure<FrontendOptions>(configuration.GetSection(FrontendOptions.Section));
+        services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.Section));
+        services.Configure<PasswordHashingOptions>(configuration.GetSection(PasswordHashingOptions.Section));
+        services.Configure<SecretsOptions>(configuration.GetSection(SecretsOptions.Section));
+        services.Configure<HashingOptions>(configuration.GetSection(HashingOptions.Section));
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
+        services.Configure<LicenceSigningOptions>(configuration.GetSection(LicenceSigningOptions.Section));
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+        services.Configure<MarketDataOptions>(configuration.GetSection(MarketDataOptions.Section));
+
+        var connectionString = configuration.GetConnectionString("Default")
+            ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+        services.AddDbContext<AppDbContext>(o => ConfigureDbContext(o, connectionString));
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+        services.AddSingleton<ISecureHasher, SecureHasher>();
+
+        // Market-data provider adapters. Each vendor adapter lives in its own class and is registered here.
+        services.AddSingleton<IMarketDataProvider, MockMarketDataProvider>();
+        services.AddSingleton<IProviderRegistry, ProviderRegistry>();
+        services.AddSingleton<ProviderSessionStore>();
+        services.AddSingleton<ConnectionSupervisor>();
 
         var redis = configuration["Redis:ConnectionString"];
         if (!string.IsNullOrWhiteSpace(redis))

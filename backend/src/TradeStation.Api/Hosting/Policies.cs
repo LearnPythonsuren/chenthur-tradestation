@@ -13,6 +13,7 @@ internal static class Policies
     public const string TenantMember = "tenant-member";
     public const string TenantOwner = "tenant-owner";
     public const string LicenceDeviceManager = "licence-device-manager";
+    public const string DataConnectionManager = "data-connection-manager";
     public const string PlatformOwner = "platform-owner";
 
     public static IServiceCollection AddTradeStationAuthorization(this IServiceCollection services, IConfiguration configuration)
@@ -31,6 +32,10 @@ internal static class Policies
                 .RequireClaim(JwtTokenIssuer.ClaimTenant)
                 .RequireAssertion(c => Enum.TryParse<TenantRole>(c.User.FindFirst(JwtTokenIssuer.ClaimTenantRole)?.Value, out var r)
                                        && TenantPermissions.CanManageLicenceDevices(r)))
+            .AddPolicy(DataConnectionManager, p => p.RequireAuthenticatedUser()
+                .RequireClaim(JwtTokenIssuer.ClaimTenant)
+                .RequireAssertion(c => Enum.TryParse<TenantRole>(c.User.FindFirst(JwtTokenIssuer.ClaimTenantRole)?.Value, out var r)
+                                       && TenantPermissions.CanManageDataConnections(r)))
             .AddPolicy(PlatformOwner, p =>
             {
                 p.RequireAuthenticatedUser().RequireClaim(JwtTokenIssuer.ClaimPlatformRole, nameof(PlatformRole.PlatformOwner));

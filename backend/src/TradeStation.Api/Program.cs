@@ -114,6 +114,7 @@ if (config.GetValue("Database:MigrateOnStartup", false))
     var init = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
     await init.MigrateAsync(CancellationToken.None);
     await init.SeedPlansAsync(CancellationToken.None);
+    await init.SyncProvidersAsync(CancellationToken.None);
 }
 
 app.UseServiceDefaults();
@@ -136,6 +137,7 @@ api.MapAuthEndpoints();
 api.MapTenantEndpoints();
 api.MapLicenceEndpoints();
 api.MapAdminEndpoints();
+api.MapProviderEndpoints();
 
 await app.RunAsync();
 return 0;

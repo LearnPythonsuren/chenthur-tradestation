@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TradeStation.Domain.Audit;
 using TradeStation.Domain.Identity;
 using TradeStation.Domain.Licensing;
+using TradeStation.Domain.MarketData;
 using TradeStation.Domain.Tenancy;
 
 namespace TradeStation.Application.Abstractions;
@@ -30,6 +31,13 @@ public interface IAppDbContext
     DbSet<Licence> Licences { get; }
 
     DbSet<AuditEvent> AuditEvents { get; }
+
+    /// <summary>Provider catalogue. Global (not tenant-owned).</summary>
+    DbSet<Provider> Providers { get; }
+
+    DbSet<ProviderConnection> ProviderConnections { get; }
+
+    DbSet<ProviderEntitlement> ProviderEntitlements { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

@@ -563,6 +563,312 @@ namespace TradeStation.Infrastructure.Persistence.Migrations
                     b.ToTable("plans", (string)null);
                 });
 
+            modelBuilder.Entity("TradeStation.Domain.MarketData.Provider", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Availability")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("availability");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("ConfigSchema")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("config_schema");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("DocumentationUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("documentation_url");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<bool>("IsSynthetic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_synthetic");
+
+                    b.Property<string>("ProviderType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider_type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_providers");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_providers_code");
+
+                    b.ToTable("providers", (string)null);
+                });
+
+            modelBuilder.Entity("TradeStation.Domain.MarketData.ProviderConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CapabilitiesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("capabilities_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CredentialHints")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("credential_hints_json");
+
+                    b.Property<DateTimeOffset>("CredentialsUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("credentials_updated_at");
+
+                    b.Property<string>("DesiredState")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("desired_state");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("environment");
+
+                    b.Property<long>("EventsReceived")
+                        .HasColumnType("bigint")
+                        .HasColumnName("events_received");
+
+                    b.Property<DateTimeOffset?>("LastConnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_connected_at");
+
+                    b.Property<DateTimeOffset?>("LastDisconnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_disconnected_at");
+
+                    b.Property<DateTimeOffset?>("LastErrorAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_error_at");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_error_code");
+
+                    b.Property<string>("LastErrorMessage")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("last_error_message");
+
+                    b.Property<DateTimeOffset?>("LastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_at");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_heartbeat_at");
+
+                    b.Property<string>("LastTestErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_test_error_code");
+
+                    b.Property<int?>("LastTestLatencyMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_test_latency_ms");
+
+                    b.Property<string>("LastTestMessage")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("last_test_message");
+
+                    b.Property<bool?>("LastTestSucceeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("last_test_succeeded");
+
+                    b.Property<DateTimeOffset?>("LastTestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_tested_at");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<DateTimeOffset?>("NextRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_retry_at");
+
+                    b.Property<string>("ProviderCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("provider_code");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<string>("RateLimitJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rate_limit_json");
+
+                    b.Property<int>("ReconnectAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("reconnect_attempts");
+
+                    b.Property<string>("SelectedSegments")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("selected_segments_json");
+
+                    b.Property<string>("SessionOwner")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("session_owner");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("settings_json");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provider_connections");
+
+                    b.HasIndex("ProviderId")
+                        .HasDatabaseName("ix_provider_connections_provider_id");
+
+                    b.HasIndex("DesiredState", "Status")
+                        .HasDatabaseName("ix_provider_connections_desired_state_status");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_provider_connections_tenant_id_created_at");
+
+                    b.HasIndex("TenantId", "DisplayName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provider_connections_tenant_id_display_name");
+
+                    b.ToTable("provider_connections", (string)null);
+                });
+
+            modelBuilder.Entity("TradeStation.Domain.MarketData.ProviderEntitlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("data_type");
+
+                    b.Property<string>("ExchangeCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("exchange_code");
+
+                    b.Property<Guid>("ProviderConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_connection_id");
+
+                    b.Property<string>("SegmentCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("segment_code");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTimeOffset?>("ValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provider_entitlements");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_provider_entitlements_tenant_id");
+
+                    b.HasIndex("ProviderConnectionId", "ExchangeCode", "SegmentCode", "DataType")
+                        .IsUnique()
+                        .HasDatabaseName("ix_provider_entitlements_provider_connection_id_exchange_code_");
+
+                    b.ToTable("provider_entitlements", (string)null);
+                });
+
             modelBuilder.Entity("TradeStation.Domain.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -794,6 +1100,79 @@ namespace TradeStation.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_licence_activations_licences_licence_id");
+                });
+
+            modelBuilder.Entity("TradeStation.Domain.MarketData.ProviderConnection", b =>
+                {
+                    b.HasOne("TradeStation.Domain.MarketData.Provider", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_provider_connections_providers_provider_id");
+
+                    b.HasOne("TradeStation.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_provider_connections_tenants_tenant_id");
+
+                    b.OwnsOne("TradeStation.Domain.Security.EncryptedValue", "Credentials", b1 =>
+                        {
+                            b1.Property<Guid>("ProviderConnectionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<byte[]>("Ciphertext")
+                                .IsRequired()
+                                .HasColumnType("bytea")
+                                .HasColumnName("credential_ciphertext");
+
+                            b1.Property<string>("KeyVersion")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("credential_key_version");
+
+                            b1.Property<byte[]>("Nonce")
+                                .IsRequired()
+                                .HasColumnType("bytea")
+                                .HasColumnName("credential_nonce");
+
+                            b1.Property<byte[]>("Tag")
+                                .IsRequired()
+                                .HasColumnType("bytea")
+                                .HasColumnName("credential_tag");
+
+                            b1.HasKey("ProviderConnectionId");
+
+                            b1.ToTable("provider_connections");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProviderConnectionId")
+                                .HasConstraintName("fk_provider_connections_provider_connections_id");
+                        });
+
+                    b.Navigation("Credentials")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TradeStation.Domain.MarketData.ProviderEntitlement", b =>
+                {
+                    b.HasOne("TradeStation.Domain.MarketData.ProviderConnection", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_provider_entitlements_provider_connections_provider_connect");
+
+                    b.HasOne("TradeStation.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_provider_entitlements_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("TradeStation.Domain.Tenancy.TenantUser", b =>

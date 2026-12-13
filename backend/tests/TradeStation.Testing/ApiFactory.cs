@@ -60,6 +60,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ["RateLimiting:LicencePermitPerMinute"] = "100000",
         ["RateLimiting:RefreshPermitPerMinute"] = "100000",
         ["RateLimiting:GlobalPermitPerMinute"] = "100000",
+        ["RateLimiting:ProviderPermitPerMinute"] = "100000",
         ["Logging:LogLevel:Default"] = "Information",
         ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Warning",
         ["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning",

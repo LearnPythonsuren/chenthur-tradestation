@@ -13,6 +13,9 @@ internal static class RateLimits
     public const string Auth = "auth";
     public const string LicencePublic = "licence-public";
 
+    /// <summary>Operations that call a market-data vendor (test, connect), per workspace.</summary>
+    public const string ProviderOperations = "provider-operations";
+
     /// <summary>
     /// Token refresh runs on every page load and in every open tab, so it must not share the strict
     /// credential bucket. A refresh needs a 256-bit random token, so guessing is not a concern here.
@@ -25,6 +28,7 @@ internal static class RateLimits
         var licencePerMinute = configuration.GetValue("RateLimiting:LicencePermitPerMinute", 30);
         var refreshPerMinute = configuration.GetValue("RateLimiting:RefreshPermitPerMinute", 120);
         var globalPerMinute = configuration.GetValue("RateLimiting:GlobalPermitPerMinute", 600);
+        var providerPerMinute = configuration.GetValue("RateLimiting:ProviderPermitPerMinute", 20);
 
         services.AddRateLimiter(o =>
         {
@@ -41,6 +45,8 @@ internal static class RateLimits
             o.AddPolicy(Auth, ctx => Fixed("auth:" + ClientIp(ctx), authPerMinute));
             o.AddPolicy(Refresh, ctx => Fixed("refresh:" + ClientIp(ctx), refreshPerMinute));
             o.AddPolicy(LicencePublic, ctx => Fixed("lic:" + ClientIp(ctx), licencePerMinute));
+            o.AddPolicy(ProviderOperations, ctx => Fixed(
+                "provider:" + (ctx.User.FindFirst(Infrastructure.Security.JwtTokenIssuer.ClaimTenant)?.Value ?? ClientIp(ctx)), providerPerMinute));
             o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
             {
                 var sub = ctx.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;

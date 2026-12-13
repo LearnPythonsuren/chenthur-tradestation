@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using TradeStation.Contracts.Admin;
 using TradeStation.Contracts.Auth;
 using TradeStation.Contracts.Licensing;
@@ -15,33 +14,7 @@ namespace TradeStation.SecurityTests;
 /// <summary>Secrets must never be stored in clear, logged or echoed back.</summary>
 public class LeakageTests(ApiFactory f) : IClassFixture<ApiFactory>
 {
-    private async Task<string> DumpDatabaseAsync()
-    {
-        await using var conn = new NpgsqlConnection(f.ConnectionString);
-        await conn.OpenAsync();
-        var tables = new List<string>();
-        await using (var cmd = new NpgsqlCommand("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'", conn))
-        await using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-            {
-                tables.Add(reader.GetString(0));
-            }
-        }
-
-        var sb = new StringBuilder();
-        foreach (var table in tables)
-        {
-            await using var cmd = new NpgsqlCommand($"SELECT t::text FROM \"{table}\" t", conn);
-            await using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-            {
-                sb.AppendLine(reader.GetString(0));
-            }
-        }
-
-        return sb.ToString();
-    }
+    private Task<string> DumpDatabaseAsync() => DatabaseDump.ReadAllAsync(f.ConnectionString);
 
     [Fact]
     public async Task Passwords_tokens_licence_keys_and_mfa_secrets_are_not_stored_or_logged_in_clear()

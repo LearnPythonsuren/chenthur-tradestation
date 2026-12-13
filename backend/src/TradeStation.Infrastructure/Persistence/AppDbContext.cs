@@ -4,6 +4,7 @@ using TradeStation.Application.Abstractions;
 using TradeStation.Domain.Audit;
 using TradeStation.Domain.Identity;
 using TradeStation.Domain.Licensing;
+using TradeStation.Domain.MarketData;
 using TradeStation.Domain.Tenancy;
 
 namespace TradeStation.Infrastructure.Persistence;
@@ -29,6 +30,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IReques
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
+    public DbSet<Provider> Providers => Set<Provider>();
+
+    public DbSet<ProviderConnection> ProviderConnections => Set<ProviderConnection>();
+
+    public DbSet<ProviderEntitlement> ProviderEntitlements => Set<ProviderEntitlement>();
+
     /// <summary>
     /// Tenant of the current request. Referenced by the global query filters; EF Core evaluates it per
     /// query, so one context instance never sees another request's tenant. Null means "no tenant",
@@ -47,5 +54,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IReques
         modelBuilder.Entity<TenantUser>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
         modelBuilder.Entity<Licence>().HasQueryFilter(l => l.TenantId == CurrentTenantId);
         modelBuilder.Entity<AuditEvent>().HasQueryFilter(e => e.TenantId != null && e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ProviderConnection>().HasQueryFilter(c => c.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ProviderEntitlement>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
     }
 }
