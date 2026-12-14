@@ -14,7 +14,7 @@ namespace TradeStation.IntegrationTests;
 public class ProviderConnectionTests(ApiFactory f) : IClassFixture<ApiFactory>
 {
     [Fact]
-    public async Task The_catalogue_lists_the_mock_provider_and_GlobalDataFeeds_as_not_yet_available()
+    public async Task The_catalogue_lists_the_mock_provider_and_GlobalDataFeeds_as_unverified()
     {
         var user = await f.CreateUserAsync();
         var providers = await (await user.Client.GetAsync("/api/v1/providers")).ReadAsync<List<ProviderDto>>(HttpStatusCode.OK);
@@ -25,11 +25,15 @@ public class ProviderConnectionTests(ApiFactory f) : IClassFixture<ApiFactory>
         Assert.Equal(["Sandbox"], mock.Environments);
         Assert.Contains(mock.Fields, x => x is { Key: "apiKey", Kind: "secret", Required: true });
 
+        // Built from public documentation only: usable, but flagged so clients know it is not verified live.
         var gdf = Assert.Single(providers, p => p.Code == "GLOBALDATAFEEDS");
-        Assert.False(gdf.Enabled);
-        Assert.Equal("DocumentationRequired", gdf.Availability);
-        Assert.Empty(gdf.Fields);
-        Assert.Contains("documentation", gdf.AvailabilityNote, StringComparison.OrdinalIgnoreCase);
+        Assert.True(gdf.Enabled);
+        Assert.False(gdf.Synthetic);
+        Assert.Equal("Unverified", gdf.Availability);
+        Assert.Equal(["Live"], gdf.Environments);
+        Assert.Contains(gdf.Fields, x => x is { Key: "endpoint", Kind: "text", Required: true });
+        Assert.Contains(gdf.Fields, x => x is { Key: "apiKey", Kind: "secret", Required: true });
+        Assert.Contains("not yet tested", gdf.AvailabilityNote, StringComparison.OrdinalIgnoreCase);
 
         var caps = await (await user.Client.GetAsync("/api/v1/providers/mock/capabilities")).ReadAsync<ProviderCapabilitiesDto>(HttpStatusCode.OK);
         Assert.Contains(caps.Exchanges.Single().Segments, s => s.Code == "FO");
@@ -288,7 +292,7 @@ public class ProviderConnectionTests(ApiFactory f) : IClassFixture<ApiFactory>
         await (await user.Client.PostAsJsonAsync(Base, MockRequest() with { Environment = "Live" }))
             .ExpectErrorAsync(HttpStatusCode.BadRequest, "ENVIRONMENT_NOT_SUPPORTED");
         await (await user.Client.PostAsJsonAsync(Base, MockRequest() with { ProviderCode = "GLOBALDATAFEEDS" }))
-            .ExpectErrorAsync(HttpStatusCode.Conflict, "PROVIDER_UNAVAILABLE");
+            .ExpectErrorAsync(HttpStatusCode.BadRequest, "ENVIRONMENT_NOT_SUPPORTED");
         await (await user.Client.PostAsJsonAsync(Base, MockRequest() with { ProviderCode = "UNKNOWN" }))
             .ExpectErrorAsync(HttpStatusCode.NotFound, "PROVIDER_NOT_FOUND");
         var error = await (await user.Client.PostAsJsonAsync(Base, MockRequest() with { Secrets = new Dictionary<string, string> { ["apiKey"] = "mock_x" } }))

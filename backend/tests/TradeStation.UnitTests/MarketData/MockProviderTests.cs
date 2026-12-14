@@ -111,7 +111,7 @@ public class MockProviderTests
     {
         await using var session = await new MockMarketDataProvider(_clock).ConnectAsync(Config("mock_ok"), CancellationToken.None);
         var tooMany = Enumerable.Range(0, 51)
-            .Select(i => new InstrumentSubscription(Guid.NewGuid(), "MOCK", "CASH", $"T{i}", [MarketDataType.Quote]))
+            .Select(i => new InstrumentSubscription(Guid.NewGuid(), "MOCK", "CASH", "MOCK-CASH", $"T{i}", [MarketDataType.Quote]))
             .ToList();
         var ex = await Assert.ThrowsAsync<ProviderException>(() => session.SubscribeAsync(tooMany, CancellationToken.None));
         Assert.Equal(ProviderErrorCodes.SubscriptionLimit, ex.Code);

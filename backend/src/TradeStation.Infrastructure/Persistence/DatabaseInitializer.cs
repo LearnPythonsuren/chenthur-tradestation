@@ -86,7 +86,7 @@ public sealed class DatabaseInitializer(
         var changed = 0;
         foreach (var d in providers.Descriptors)
         {
-            var enabled = d.Availability == ProviderAvailability.Available && providers.GetAdapter(d.Code) is not null;
+            var enabled = d.Availability.IsUsable() && providers.GetAdapter(d.Code) is not null;
             var schema = JsonSerializer.Serialize(new { d.Description, d.AvailabilityNote, d.Environments, d.Fields, d.Capabilities }, MarketDataJson.Options);
             if (rows.TryGetValue(d.Code, out var row))
             {

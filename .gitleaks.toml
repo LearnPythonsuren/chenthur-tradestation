@@ -15,4 +15,6 @@ regexes = [
   '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
   # XML documentation describing the licence token format.
   '''LicenceToken">ES256-signed''',
+  # Made-up API key the GlobalDataFeeds adapter tests send to their local stand-in server.
+  '''test-key-0123456789''',
 ]

@@ -142,7 +142,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/e2e/package-lock.json
-      - name: End-to-end checks (browser, realtime hub, data connections)
+      - name: End-to-end checks (browser, realtime hub, data connections, market data)
         working-directory: tests/e2e
         run: |
           npm ci --no-audit --no-fund

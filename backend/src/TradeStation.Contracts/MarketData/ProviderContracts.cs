@@ -5,7 +5,8 @@ namespace TradeStation.Contracts.MarketData;
 /// <param name="Kind">"text" (returned to the client) or "secret" (write-only).</param>
 public sealed record ProviderFieldDto(string Key, string Label, string Kind, bool Required, int? MinLength, int MaxLength, string? Help);
 
-/// <param name="Availability">"Available" or "DocumentationRequired" (listed, but no adapter yet).</param>
+/// <param name="Availability">"Available", "Unverified" (usable, built from public documentation and not yet verified against
+/// the live API) or "DocumentationRequired" (listed, but no adapter yet).</param>
 /// <param name="Synthetic">True for simulators that never deliver real market data.</param>
 public sealed record ProviderDto(
     string Code,
@@ -18,7 +19,8 @@ public sealed record ProviderDto(
     bool Synthetic,
     string? DocumentationUrl,
     IReadOnlyList<string> Environments,
-    IReadOnlyList<ProviderFieldDto> Fields);
+    IReadOnlyList<ProviderFieldDto> Fields,
+    bool TestRequiresDisconnect = false);
 
 public sealed record SegmentCapabilityDto(string Code, string Name, IReadOnlyList<string> DataTypes);
 

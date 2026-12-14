@@ -26,6 +26,7 @@ const mockProvider: ProviderDto = {
   description: 'A simulator for trying the connection flow.',
   availability: 'Available',
   availabilityNote: null,
+  testRequiresDisconnect: false,
   enabled: true,
   synthetic: true,
   documentationUrl: null,
@@ -37,18 +38,45 @@ const mockProvider: ProviderDto = {
   ],
 };
 
-const gdf: ProviderDto = {
-  code: 'GLOBALDATAFEEDS',
-  displayName: 'GlobalDataFeeds',
+const planned: ProviderDto = {
+  code: 'PLANNED',
+  displayName: 'Planned vendor',
   type: 'MarketData',
-  description: 'Indian exchange data.',
+  description: 'A provider without an adapter yet.',
   availability: 'DocumentationRequired',
+  testRequiresDisconnect: false,
   availabilityNote: 'Not available yet. Building this adapter needs official API documentation and test credentials.',
   enabled: false,
   synthetic: false,
   documentationUrl: null,
   environments: [],
   fields: [],
+};
+
+const gdf: ProviderDto = {
+  code: 'GLOBALDATAFEEDS',
+  displayName: 'GlobalDataFeeds',
+  type: 'MarketData',
+  description: 'Indian exchange data over the vendor WebSocket API.',
+  availability: 'Unverified',
+  testRequiresDisconnect: true,
+  availabilityNote: 'Built from the public documentation and not yet tested against their live service.',
+  enabled: true,
+  synthetic: false,
+  documentationUrl: null,
+  environments: ['Live'],
+  fields: [
+    {
+      key: 'endpoint',
+      label: 'WebSocket address',
+      kind: 'text',
+      required: true,
+      minLength: 8,
+      maxLength: 200,
+      help: 'The address and port the vendor emailed you.',
+    },
+    { key: 'apiKey', label: 'API key', kind: 'secret', required: true, minLength: 8, maxLength: 200, help: null },
+  ],
 };
 
 const capabilities: ProviderCapabilitiesDto = {
@@ -135,7 +163,7 @@ function routes(state: { list?: ProviderConnectionDto[]; health?: ProviderConnec
   const current = state.list?.[0] ?? connection();
   const handlers: Record<string, Handler> = {
     ...signedInRoutes(role),
-    'GET /api/v1/providers': () => json(200, [mockProvider, gdf]),
+    'GET /api/v1/providers': () => json(200, [mockProvider, gdf, planned]),
     'GET /api/v1/providers/MOCK/capabilities': () => json(200, capabilities),
     [`GET ${BASE}`]: () => json(200, state.list ?? []),
     [`GET ${BASE}/c1`]: () => json(200, current),
@@ -146,7 +174,7 @@ function routes(state: { list?: ProviderConnectionDto[]; health?: ProviderConnec
 }
 
 describe('Data Connections list', () => {
-  it('shows connections, plan usage and providers, with GlobalDataFeeds honestly unavailable', async () => {
+  it('shows connections, plan usage and providers, labelling unverified and planned ones', async () => {
     mockFetch(routes({ list: [connection({ status: 'Verified', lastTest: passedTest })] }));
     renderApp('/data-connections');
     expect(await screen.findByRole('heading', { name: 'Data Connections' })).toBeInTheDocument();
@@ -156,10 +184,14 @@ describe('Data Connections list', () => {
     expect(within(table).getByText('Verified')).toBeInTheDocument();
     expect(within(table).getByText('SYNTHETIC')).toBeInTheDocument();
 
-    const gdfCard = await screen.findByRole('listitem', { name: 'GlobalDataFeeds' });
-    expect(within(gdfCard).getByText('Not available yet', { selector: '.badge' })).toBeInTheDocument();
-    expect(within(gdfCard).getByText(/needs official API documentation/)).toBeInTheDocument();
-    expect(within(gdfCard).queryByRole('link', { name: /Connect/ })).not.toBeInTheDocument();
+    const plannedCard = await screen.findByRole('listitem', { name: 'Planned vendor' });
+    expect(within(plannedCard).getByText('Not available yet', { selector: '.badge' })).toBeInTheDocument();
+    expect(within(plannedCard).getByText(/needs official API documentation/)).toBeInTheDocument();
+    expect(within(plannedCard).queryByRole('link', { name: /Connect/ })).not.toBeInTheDocument();
+    const gdfCard = screen.getByRole('listitem', { name: 'GlobalDataFeeds' });
+    expect(within(gdfCard).getByText('Unverified', { selector: '.badge' })).toBeInTheDocument();
+    expect(within(gdfCard).getByText(/not yet tested against their live service/)).toBeInTheDocument();
+    expect(within(gdfCard).getByRole('link', { name: 'Connect GlobalDataFeeds' })).toBeInTheDocument();
     const mockCard = screen.getByRole('listitem', { name: 'Mock provider (synthetic)' });
     expect(within(mockCard).getByRole('link', { name: /Connect Mock/ })).toHaveAttribute(
       'href',
@@ -186,7 +218,8 @@ describe('Adding a connection', () => {
     });
     renderApp('/data-connections/new?provider=MOCK');
     const form = await screen.findByRole('form', { name: 'New data connection' });
-    expect(within(form).getByRole('radio', { name: /GlobalDataFeeds/ })).toBeDisabled();
+    expect(within(form).getByRole('radio', { name: /Planned vendor/ })).toBeDisabled();
+    expect(within(form).getByRole('radio', { name: /GlobalDataFeeds.*Unverified/ })).toBeEnabled();
     expect(within(form).getByText(/never delivers real market data/)).toBeInTheDocument();
 
     const apiKey = within(form).getByLabelText('API key');
@@ -220,6 +253,19 @@ describe('Adding a connection', () => {
     expect(document.body.textContent).not.toContain('mock_valid_key_0001');
     expect(document.body.textContent).not.toContain('secret-value-123');
     expect(screen.getByText('Stored (ends 0001)')).toBeInTheDocument();
+  });
+
+  it('warns about an unverified adapter and an unencrypted address', async () => {
+    const user = userEvent.setup();
+    mockFetch(routes());
+    renderApp('/data-connections/new?provider=GLOBALDATAFEEDS');
+    expect(await screen.findByRole('note')).toHaveTextContent(/not yet tested against their live service/);
+    const address = screen.getByLabelText('WebSocket address');
+    await user.type(address, 'ws://feed.example.test:4575');
+    expect(screen.getByText(/Warning: this address is not encrypted/)).toBeInTheDocument();
+    await user.clear(address);
+    await user.type(address, 'wss://feed.example.test:4575');
+    expect(screen.queryByText(/Warning: this address is not encrypted/)).not.toBeInTheDocument();
   });
 
   it('shows the server’s field errors without echoing values', async () => {
@@ -362,6 +408,23 @@ describe('Connection detail', () => {
     expect(screen.getByText('42')).toBeInTheDocument();
   });
 
+  it('keeps Test off while a one-session provider is connected', async () => {
+    const live = connection({
+      providerCode: 'GLOBALDATAFEEDS',
+      providerName: 'GlobalDataFeeds',
+      synthetic: false,
+      environment: 'Live',
+      status: 'Connected',
+      desiredState: 'Connected',
+      lastTest: passedTest,
+    });
+    mockFetch(routes({ list: [live] }));
+    renderApp('/data-connections/c1');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled());
+    expect(screen.getByText(/allows one session per key, so a test would end the live session/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
+  });
+
   it('asks for confirmation before deleting', async () => {
     const user = userEvent.setup();
     const { calls } = mockFetch({
@@ -393,16 +456,19 @@ describe('Connection detail', () => {
 });
 
 describe('Workspace status', () => {
-  it('reports an open session without inventing prices', async () => {
+  it('opens the live workspace for a connected session without inventing prices', async () => {
     const live = connection({ status: 'Connected', desiredState: 'Connected', lastTest: passedTest });
     mockFetch(routes({ list: [live] }));
     renderApp('/');
     const banner = await screen.findByRole('banner');
     expect(await within(banner).findByText('Data: Primary feed connected')).toBeInTheDocument();
     expect(within(banner).queryByText('No data connection')).not.toBeInTheDocument();
-    expect(screen.getByText(/Indices: no market data yet/)).toBeInTheDocument();
-    expect((await screen.findAllByText('No market data yet')).length).toBeGreaterThanOrEqual(3);
-    expect(screen.getAllByText(/instrument subscriptions and quotes arrive in Phase 3/).length).toBeGreaterThan(0);
+    // Live mode: an empty watchlist and honest placeholders, never a price that did not come from the feed.
+    expect(await screen.findByText(/Indices: add index instruments/)).toBeInTheDocument();
+    expect(screen.getByText(/This list is empty/)).toBeInTheDocument();
+    expect(screen.getAllByText('Charts arrive in Phase 4').length).toBeGreaterThan(0);
+    expect(screen.getByText('No order book yet')).toBeInTheDocument();
+    expect(screen.queryByText('DEMO')).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/₹\s?\d/);
   });
 });

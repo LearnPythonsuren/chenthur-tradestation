@@ -2,7 +2,7 @@ import { Dec } from '../../../utils/decimal';
 import { fmtPrice, fmtQty } from '../format';
 import { useLiveMarket } from '../market/MarketProvider';
 import type { DepthLevel } from '../market/types';
-import { Panel, type FrameProps } from '../Panel';
+import { Panel, Unavailable, type FrameProps } from '../Panel';
 import { useWorkspace } from '../WorkspaceContext';
 import { AssetBadge, NoDataConnection } from './common';
 
@@ -16,6 +16,15 @@ export function DepthWidget({ frame }: { frame: FrameProps }) {
   let body;
   if (market.mode === 'none') {
     body = <NoDataConnection>Market depth needs a provider that supplies order-book data.</NoDataConnection>;
+  } else if (market.mode === 'live') {
+    body = (
+      <Unavailable title="No order book yet">
+        <p>
+          Live quotes carry the best bid and ask only (see the watchlist). Deeper order-book levels need a provider feed
+          that supplies them, and no adapter requests one yet.
+        </p>
+      </Unavailable>
+    );
   } else if (!instrument || !depth || !quote) {
     body = <p className="wempty">Select an instrument in the watchlist.</p>;
   } else if (depth.bids.length === 0) {

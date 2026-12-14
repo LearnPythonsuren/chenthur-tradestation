@@ -5,11 +5,13 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\TradeStation.ServiceDefaults\TradeStation.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\TradeStation.Infrastructure\TradeStation.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
     <PackageReference Include="AspNetCore.HealthChecks.Redis" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
   </ItemGroup>
 </Project>

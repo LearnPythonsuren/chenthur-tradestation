@@ -1,4 +1,6 @@
+import type { InstrumentDto, InstrumentType } from '../../types/api';
 import { Dec } from '../../utils/decimal';
+import type { AssetClass } from './market/types';
 
 const MINUS = '−';
 
@@ -45,4 +47,26 @@ export function fmtTime(ms: number, timeZone: string, seconds = true): string {
     ...(seconds ? { second: '2-digit' } : {}),
     hour12: false,
   }).format(new Date(ms));
+}
+
+const KIND_OF: Record<InstrumentType, AssetClass> = {
+  Index: 'IDX',
+  Equity: 'EQ',
+  Future: 'FUT',
+  Option: 'OPT',
+  Other: 'OTH',
+};
+
+/** Badge kind for a server instrument type. */
+export function assetKind(type: InstrumentType): AssetClass {
+  return KIND_OF[type] ?? 'OTH';
+}
+
+/** Decimals to show: at least 2, enough for the tick size and for every digit the provider sent. */
+export function priceDp(
+  instrument: Pick<InstrumentDto, 'tickSize'> | undefined,
+  ...values: (Dec | null | undefined)[]
+): number {
+  const decimals = (text: string | null | undefined) => (text?.split('.')[1] ?? '').replace(/0+$/, '').length;
+  return Math.min(8, Math.max(2, decimals(instrument?.tickSize), ...values.map((v) => decimals(v?.toString()))));
 }

@@ -5,11 +5,19 @@ import { arrow, fmtSigned, tone } from '../format';
 import type { AssetClass } from '../market/types';
 import { Unavailable } from '../Panel';
 
+const ASSET_LABEL: Record<AssetClass, [title: string, short: string]> = {
+  IDX: ['Index', 'IN'],
+  EQ: ['Equity', 'EQ'],
+  FUT: ['Future', 'FU'],
+  OPT: ['Option', 'OP'],
+  OTH: ['Other', '··'],
+};
+
 export function AssetBadge({ kind }: { kind: AssetClass }) {
-  const label = { IDX: 'Index', EQ: 'Equity', FUT: 'Future' }[kind];
+  const [label, short] = ASSET_LABEL[kind];
   return (
     <span className={`asset-badge asset-${kind.toLowerCase()}`} title={label}>
-      {kind === 'FUT' ? 'FU' : kind === 'IDX' ? 'IN' : 'EQ'}
+      {short}
     </span>
   );
 }

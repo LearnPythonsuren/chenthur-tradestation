@@ -14,3 +14,4 @@ one rather than editing history.
 | [0007](0007-money-and-time.md) | Decimal for money and quantities; UTC storage, user timezone display | Accepted |
 | [0008](0008-runtime-version.md) | Stay on .NET 8 as specified; plan the move to .NET 10 LTS | Accepted, review due |
 | [0009](0009-provider-adapters-and-session-leases.md) | Provider adapters, write-only credentials, worker-owned sessions with leases | Accepted |
+| [0010](0010-market-data-engine.md) | Shared instrument master scoped by entitlement, per-tenant quote fan-out, GlobalDataFeeds adapter (unverified) | Accepted |

@@ -2,7 +2,7 @@ import { PriceChart } from '../charts/PriceChart';
 import { Icon } from '../Icon';
 import type { ChartStyle } from '../layout';
 import { useLiveMarket } from '../market/MarketProvider';
-import { Panel, type FrameProps } from '../Panel';
+import { Panel, Unavailable, type FrameProps } from '../Panel';
 import { useWorkspace } from '../WorkspaceContext';
 import { NoDataConnection } from './common';
 
@@ -55,6 +55,13 @@ export function ChartWidget({
         />
       ) : market.mode === 'demo' ? (
         <p className="wempty">Select an instrument in the watchlist.</p>
+      ) : market.mode === 'live' ? (
+        <Unavailable title="Charts arrive in Phase 4">
+          <p>
+            Charts need historical candles from your data connection, which Phase 4 adds. Live quotes are in the
+            watchlist meanwhile; nothing is drawn from made-up history.
+          </p>
+        </Unavailable>
       ) : (
         <NoDataConnection>Charts need historical and live candles from your data connection.</NoDataConnection>
       )}

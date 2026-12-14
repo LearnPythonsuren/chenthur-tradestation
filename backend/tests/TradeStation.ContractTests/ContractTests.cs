@@ -51,6 +51,11 @@ public class OpenApiTests(ApiFactory f) : IClassFixture<ApiFactory>
         { "post", "/api/v1/provider-connections/{id}/disconnect" },
         { "get", "/api/v1/provider-connections/{id}/health" },
         { "get", "/api/v1/provider-connections/{id}/entitlements" },
+        { "get", "/api/v1/exchanges" },
+        { "get", "/api/v1/instruments/search" },
+        { "get", "/api/v1/instruments/{id}" },
+        { "get", "/api/v1/instruments" },
+        { "get", "/api/v1/market/quote/{instrumentId}" },
     };
 
     private async Task<JsonElement> DocumentAsync()
@@ -74,6 +79,8 @@ public class OpenApiTests(ApiFactory f) : IClassFixture<ApiFactory>
     [InlineData("MarketData.ProviderConnectionHealthDto")]
     [InlineData("MarketData.ConnectionTestResponse")]
     [InlineData("MarketData.ProviderEntitlementDto")]
+    [InlineData("MarketData.MarketQuoteDto")]
+    [InlineData("MarketData.InstrumentDto")]
     public async Task Data_connection_responses_have_no_secret_material(string schema)
     {
         var schemas = (await DocumentAsync()).GetProperty("components").GetProperty("schemas");
@@ -179,5 +186,24 @@ public class LicenceTokenInteropTests(ApiFactory f) : IClassFixture<ApiFactory>
 
         var tampered = act.LicenceToken[..^4] + (act.LicenceToken[^4..] == "AAAA" ? "BBBB" : "AAAA");
         Assert.False((await handler.ValidateTokenAsync(tampered, parameters)).IsValid);
+    }
+}
+
+public class MarketWireFormatTests(ApiFactory f) : IClassFixture<ApiFactory>
+{
+    [Fact]
+    public async Task Quote_prices_are_strings_so_no_client_parses_them_as_binary_floating_point()
+    {
+        using var client = f.CreateApiClient();
+        var schemas = (await client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json")).GetProperty("components").GetProperty("schemas");
+        var quote = schemas.GetProperty("MarketData.MarketQuoteDto").GetProperty("properties");
+        foreach (var field in new[] { "last", "bid", "ask", "open", "high", "low", "close", "change", "volume", "openInterest" })
+        {
+            Assert.Equal("string", quote.GetProperty(field).GetProperty("type").GetString());
+        }
+
+        var instrument = schemas.GetProperty("MarketData.InstrumentDto").GetProperty("properties");
+        Assert.Equal("string", instrument.GetProperty("strikePrice").GetProperty("type").GetString());
+        Assert.Equal("string", instrument.GetProperty("lotSize").GetProperty("type").GetString());
     }
 }

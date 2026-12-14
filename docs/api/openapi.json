@@ -949,6 +949,176 @@
                 }
             }
         },
+        "/api/v1/exchanges": {
+            "get": {
+                "tags": [
+                    "Market data"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MarketData.ExchangeDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/instruments/search": {
+            "get": {
+                "tags": [
+                    "Market data"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "exchange",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "segment",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MarketData.InstrumentSearchResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/instruments/{id}": {
+            "get": {
+                "tags": [
+                    "Market data"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MarketData.InstrumentDto"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/instruments": {
+            "get": {
+                "tags": [
+                    "Market data"
+                ],
+                "parameters": [
+                    {
+                        "name": "ids",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MarketData.InstrumentDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/market/quote/{instrumentId}": {
+            "get": {
+                "tags": [
+                    "Market data"
+                ],
+                "parameters": [
+                    {
+                        "name": "instrumentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MarketData.MarketQuoteDto"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/plans": {
             "get": {
                 "tags": [
@@ -2429,6 +2599,260 @@
                 },
                 "additionalProperties": false
             },
+            "MarketData.ExchangeDto": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "countryCode": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "synthetic": {
+                        "type": "boolean"
+                    },
+                    "segments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MarketData.ExchangeSegmentDto"
+                        },
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "MarketData.ExchangeSegmentDto": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "MarketData.InstrumentDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "exchangeCode": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "segmentCode": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "symbol": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "assetClass": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "instrumentType": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "quoteCurrency": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "expiryDate": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "strikePrice": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "optionType": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "lotSize": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "tickSize": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "isin": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "underlying": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "synthetic": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "MarketData.InstrumentSearchResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MarketData.InstrumentDto"
+                        },
+                        "nullable": true
+                    },
+                    "truncated": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "MarketData.MarketQuoteDto": {
+                "type": "object",
+                "properties": {
+                    "instrumentId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "providerConnectionId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "providerCode": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "lastQuantity": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "bid": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "bidQuantity": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "ask": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "askQuantity": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "open": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "high": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "low": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "close": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "previousClose": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "change": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "changePercent": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "volume": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "turnover": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "averagePrice": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "openInterest": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "openInterestChange": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "exchangeTimestampUtc": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "providerTimestampUtc": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "receivedAtUtc": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "publishedAtUtc": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "sequenceNumber": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "quality": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
             "MarketData.ProviderCapabilitiesDto": {
                 "type": "object",
                 "properties": {
@@ -2689,6 +3113,9 @@
                             "$ref": "#/components/schemas/MarketData.ProviderFieldDto"
                         },
                         "nullable": true
+                    },
+                    "testRequiresDisconnect": {
+                        "type": "boolean"
                     }
                 },
                 "additionalProperties": false

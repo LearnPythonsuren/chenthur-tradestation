@@ -12,10 +12,14 @@ public sealed class ProviderRegistry : IProviderRegistry
     public ProviderRegistry(IEnumerable<IMarketDataProvider> adapters, IOptions<MarketDataOptions> options)
     {
         _adapters = adapters
-            .Where(a => options.Value.MockProviderEnabled || a.Descriptor.Code != MockMarketDataProvider.Code)
+            .Where(a => a.Descriptor.Code switch
+            {
+                MockMarketDataProvider.Code => options.Value.MockProviderEnabled,
+                GlobalDataFeedsProvider.Code => options.Value.GlobalDataFeeds.Enabled,
+                _ => true,
+            })
             .ToDictionary(a => a.Descriptor.Code, StringComparer.OrdinalIgnoreCase);
         _descriptors = _adapters.Values.Select(a => a.Descriptor)
-            .Append(GlobalDataFeedsProvider.Descriptor)
             .DistinctBy(d => d.Code, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(d => d.Code, StringComparer.OrdinalIgnoreCase);
         Descriptors = [.. _descriptors.Values.OrderBy(d => d.Code, StringComparer.Ordinal)];

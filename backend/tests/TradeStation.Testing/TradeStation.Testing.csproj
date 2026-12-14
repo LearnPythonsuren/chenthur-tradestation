@@ -1,10 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Shared fixtures: an API host on an isolated PostgreSQL database per test class. -->
+  <!-- Shared fixtures: an API host (and, for live-quote tests, a realtime host) on an isolated PostgreSQL database per test class. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\TradeStation.Api\TradeStation.Api.csproj" />
+    <!-- Aliased: both hosts declare a top-level Program class. -->
+    <ProjectReference Include="..\..\src\TradeStation.Realtime\TradeStation.Realtime.csproj" Aliases="realtime" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="xunit" />
   </ItemGroup>

@@ -36,6 +36,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IReques
 
     public DbSet<ProviderEntitlement> ProviderEntitlements => Set<ProviderEntitlement>();
 
+    public DbSet<Exchange> Exchanges => Set<Exchange>();
+
+    public DbSet<Instrument> Instruments => Set<Instrument>();
+
+    public DbSet<ProviderInstrumentMapping> ProviderInstrumentMappings => Set<ProviderInstrumentMapping>();
+
+    public DbSet<InstrumentMasterSync> InstrumentMasterSyncs => Set<InstrumentMasterSync>();
+
     /// <summary>
     /// Tenant of the current request. Referenced by the global query filters; EF Core evaluates it per
     /// query, so one context instance never sees another request's tenant. Null means "no tenant",
@@ -48,6 +56,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IReques
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Trigram matching for instrument search ("contains" queries over large instrument lists). pg_trgm is a
+        // trusted extension: a database owner can create it without superuser rights.
+        modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         modelBuilder.Entity<Tenant>().HasQueryFilter(t => t.Id == CurrentTenantId);

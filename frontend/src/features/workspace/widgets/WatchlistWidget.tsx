@@ -10,6 +10,7 @@ import { Panel, type FrameProps } from '../Panel';
 import type { DemoBroker } from '../trading/demoBroker';
 import { useWorkspace } from '../WorkspaceContext';
 import { AssetBadge, Change, NoDataConnection } from './common';
+import { LiveWatchlist } from './LiveWatchlist';
 
 const LOT_PRESETS = [1, 5, 10, 25, 50, 100];
 
@@ -44,6 +45,8 @@ export function WatchlistWidget({ frame }: { frame: FrameProps }) {
     <Panel title="Watchlist" demo={market.mode === 'demo'} {...frame}>
       {market.mode === 'demo' ? (
         <DemoWatchlist feed={market.feed} broker={market.broker} />
+      ) : market.mode === 'live' ? (
+        <LiveWatchlist live={market.live} />
       ) : (
         <NoDataConnection>Instrument search and quotes need a market-data connection.</NoDataConnection>
       )}

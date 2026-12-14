@@ -84,8 +84,10 @@ public static class DependencyInjection
 
         // Market-data provider adapters. Each vendor adapter lives in its own class and is registered here.
         services.AddSingleton<IMarketDataProvider, MockMarketDataProvider>();
+        services.AddSingleton<IMarketDataProvider, GlobalDataFeedsProvider>();
         services.AddSingleton<IProviderRegistry, ProviderRegistry>();
         services.AddSingleton<ProviderSessionStore>();
+        services.AddSingleton<InstrumentMasterSynchronizer>();
         services.AddSingleton<ConnectionSupervisor>();
 
         var redis = configuration["Redis:ConnectionString"];
@@ -97,6 +99,12 @@ public static class DependencyInjection
                 options.AbortOnConnectFail = false;
                 return ConnectionMultiplexer.Connect(options);
             });
+            services.AddSingleton<IMarketBus, RedisMarketBus>();
+        }
+        else
+        {
+            // Without Redis, quotes reach only gateways in the same process (tests and single-process development).
+            services.AddSingleton<IMarketBus, InMemoryMarketBus>();
         }
 
         return services;

@@ -280,3 +280,98 @@ internal sealed class ProviderEntitlementConfiguration : IEntityTypeConfiguratio
         b.HasIndex(x => x.TenantId);
     }
 }
+
+internal sealed class ExchangeConfiguration : IEntityTypeConfiguration<Exchange>
+{
+    public void Configure(EntityTypeBuilder<Exchange> b)
+    {
+        b.ToTable("exchanges");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => x.Code).IsUnique();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.CountryCode).HasMaxLength(2);
+        b.Property(x => x.Timezone).HasMaxLength(64).IsRequired();
+        b.Property(x => x.CalendarCode).HasMaxLength(50);
+    }
+}
+
+internal sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
+{
+    public void Configure(EntityTypeBuilder<Instrument> b)
+    {
+        b.ToTable("instruments");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ExchangeCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.SegmentCode).HasMaxLength(20).IsRequired();
+        b.Property(x => x.CanonicalSymbol).HasMaxLength(Instrument.MaxSymbolLength).IsRequired();
+        b.Property(x => x.DisplayName).HasMaxLength(Instrument.MaxNameLength).IsRequired();
+        b.Property(x => x.AssetClass).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.InstrumentType).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.OptionType).HasConversion<string>().HasMaxLength(8);
+        b.Property(x => x.BaseCurrency).HasMaxLength(3);
+        b.Property(x => x.QuoteCurrency).HasMaxLength(3).IsRequired();
+        b.Property(x => x.StrikePrice).HasPrecision(28, 8);
+        b.Property(x => x.LotSize).HasPrecision(28, 8);
+        b.Property(x => x.TickSize).HasPrecision(28, 8);
+        b.Property(x => x.Isin).HasMaxLength(12);
+        b.Property(x => x.Underlying).HasMaxLength(Instrument.MaxSymbolLength);
+        b.Property(x => x.SearchText).HasMaxLength(600).IsRequired();
+        b.HasOne<Exchange>().WithMany().HasForeignKey(x => x.ExchangeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.ExchangeId, x.SegmentCode, x.CanonicalSymbol }).IsUnique();
+        b.HasIndex(x => new { x.ExchangeCode, x.SegmentCode, x.Active });
+        b.HasIndex(x => x.CanonicalSymbol);
+        b.HasIndex(x => x.SearchText).HasDatabaseName("ix_instruments_search_text_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+    }
+}
+
+internal sealed class ProviderInstrumentMappingConfiguration : IEntityTypeConfiguration<ProviderInstrumentMapping>
+{
+    public void Configure(EntityTypeBuilder<ProviderInstrumentMapping> b)
+    {
+        b.ToTable("provider_instrument_mappings");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ProviderCode).HasMaxLength(50).IsRequired();
+        b.Property(x => x.ProviderExchange).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ProviderSymbol).HasMaxLength(150).IsRequired();
+        b.Property(x => x.ProviderToken).HasMaxLength(64);
+        b.Property(x => x.ProviderShortSymbol).HasMaxLength(150);
+        b.Property(x => x.MasterVersion).HasMaxLength(64).IsRequired();
+        b.Ignore(x => x.IsCurrent);
+        b.HasOne<Provider>().WithMany().HasForeignKey(x => x.ProviderId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Exchange>().WithMany().HasForeignKey(x => x.ExchangeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Instrument>().WithMany().HasForeignKey(x => x.InstrumentId).OnDelete(DeleteBehavior.Cascade);
+
+        // A vendor identifier is unique only within one provider and one of its exchange codes (spec §6.3), and
+        // only while current: a closed mapping keeps its history without blocking a later re-listing.
+        b.HasIndex(x => new { x.ProviderId, x.ProviderExchange, x.ProviderSymbol })
+            .HasDatabaseName("ux_provider_instrument_mappings_current_symbol")
+            .IsUnique()
+            .HasFilter("valid_to IS NULL");
+        b.HasIndex(x => new { x.InstrumentId, x.ProviderId });
+        b.HasIndex(x => new { x.ProviderId, x.ProviderExchange, x.ProviderToken })
+            .HasDatabaseName("ix_provider_instrument_mappings_token");
+    }
+}
+
+internal sealed class InstrumentMasterSyncConfiguration : IEntityTypeConfiguration<InstrumentMasterSync>
+{
+    public void Configure(EntityTypeBuilder<InstrumentMasterSync> b)
+    {
+        b.ToTable("instrument_master_syncs");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ProviderCode).HasMaxLength(50).IsRequired();
+        b.Property(x => x.ProviderExchange).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.LeaseOwner).HasMaxLength(200);
+        b.Property(x => x.MasterVersion).HasMaxLength(64);
+        b.Property(x => x.ErrorCode).HasMaxLength(64);
+        b.Property(x => x.ErrorMessage).HasMaxLength(ProviderConnection.MaxErrorMessageLength);
+        b.HasOne<Provider>().WithMany().HasForeignKey(x => x.ProviderId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.ProviderId, x.ProviderExchange }).IsUnique();
+    }
+}

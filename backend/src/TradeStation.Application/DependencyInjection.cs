@@ -27,6 +27,8 @@ public static class DependencyInjection
         services.AddScoped<PlatformAdminService>();
         services.AddSingleton<ProviderCredentialVault>();
         services.AddScoped<ProviderConnectionService>();
+        services.AddScoped<MarketAccessService>();
+        services.AddScoped<InstrumentService>();
         services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>(ServiceLifetime.Singleton);
         return services;
     }

@@ -1,4 +1,4 @@
-// Phase 2 deliverable: a client securely connects and tests an authorized provider.
+// Phase 2 deliverable: a client securely connects and tests an authorized provider (quotes: market-data.e2e.mjs).
 // Uses the synthetic Mock provider (the stack must run with TS_MOCK_PROVIDER_ENABLED=true, the default)
 // and the real market-data worker. Fails if a secret ever appears in an API response or on screen.
 import path from 'node:path';
@@ -32,18 +32,18 @@ try {
   await page.goto(`${BASE_URL}/data-connections`);
   await page.getByRole('heading', { name: 'Data Connections' }).waitFor();
   const gdf = page.getByRole('listitem', { name: 'GlobalDataFeeds' });
-  await gdf.getByText('Not available yet', { exact: true }).waitFor();
-  await gdf.getByText(/official API documentation/).waitFor();
-  ok('GlobalDataFeeds is listed as not available yet, with the reason');
+  await gdf.getByText('Unverified', { exact: true }).waitFor();
+  await gdf.getByText(/not yet tested against their live service/).waitFor();
+  ok('GlobalDataFeeds is listed as unverified, with the reason');
   await shot('10-data-connections-empty.png');
 
   await page.getByRole('link', { name: 'Add connection' }).click();
   const form = page.getByRole('form', { name: 'New data connection' });
   await form.getByRole('radio', { name: /Mock provider/ }).check();
-  await form.getByLabel('Name').fill(feedName);
-  await form.getByLabel('API key').fill(apiKey);
-  await form.getByLabel('API secret').fill(apiSecret);
-  if ((await form.getByLabel('API key').getAttribute('type')) !== 'password') throw new Error('API key input is not masked');
+  await form.getByLabel('Name', { exact: true }).fill(feedName);
+  await form.getByLabel('API key', { exact: true }).fill(apiKey);
+  await form.getByLabel('API secret', { exact: true }).fill(apiSecret);
+  if ((await form.getByLabel('API key', { exact: true }).getAttribute('type')) !== 'password') throw new Error('API key input is not masked');
   await shot('11-add-connection.png');
   await form.getByRole('button', { name: 'Save connection' }).click();
   await page.getByText(/Connection saved\. Test it/).waitFor();
@@ -73,9 +73,9 @@ try {
 
   await page.goto(`${BASE_URL}/`);
   await page.getByRole('banner').getByText(`Data: ${feedName} connected`).waitFor();
-  await page.getByText('No market data yet').first().waitFor();
+  await page.getByText(/This list is empty/).waitFor();
   if (/₹\s?\d/.test(await page.locator('main').innerText())) throw new Error('a price is shown without quotes');
-  ok('workspace reports the open session and still shows no prices');
+  ok('workspace reports the open session and shows no prices until instruments are watched');
   await shot('13-workspace-connected.png');
 
   await page.goto(`${BASE_URL}/data-connections`);

@@ -30,3 +30,8 @@ export function splitFields(fields: readonly ProviderFieldDto[], values: FieldVa
   }
   return { settings, secrets };
 }
+
+/** A plain-text endpoint sends the API key and the data unencrypted. */
+export function isUnencryptedEndpoint(value: string | undefined): boolean {
+  return /^(ws|http):\/\//i.test((value ?? '').trim());
+}

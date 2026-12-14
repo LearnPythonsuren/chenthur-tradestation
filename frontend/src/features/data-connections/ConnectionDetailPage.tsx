@@ -80,7 +80,15 @@ export function ConnectionDetailPage() {
             {c.providerName} · {c.environment} {c.synthetic && <SyntheticBadge />}
           </>
         }
-        actions={canManage && <LifecycleActions connection={c} onTested={setLastTest} />}
+        actions={
+          canManage && (
+            <LifecycleActions
+              connection={c}
+              onTested={setLastTest}
+              testRequiresDisconnect={provider?.testRequiresDisconnect === true}
+            />
+          )
+        }
       />
       {created && (
         <div className="alert alert-success" role="status">
@@ -117,9 +125,12 @@ function useInvalidateConnections() {
 function LifecycleActions({
   connection: c,
   onTested,
+  testRequiresDisconnect,
 }: {
   connection: ProviderConnectionDto;
   onTested: (result: ConnectionTestResponse | null) => void;
+  /** The provider allows one session per key, so a test would end the live session. */
+  testRequiresDisconnect: boolean;
 }) {
   const invalidate = useInvalidateConnections();
   const test = useMutation({
@@ -135,11 +146,18 @@ function LifecycleActions({
   const active = isActive(c);
   const verified = hasCurrentSuccessfulTest(c);
   const busy = test.isPending || connect.isPending || disconnect.isPending;
+  const testBlocked = testRequiresDisconnect && active;
 
   return (
     <div className="lifecycle">
       <div className="actions">
-        <button type="button" className="btn" disabled={busy} onClick={() => test.mutate()}>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy || testBlocked}
+          title={testBlocked ? 'Disconnect first: this provider allows one session per key.' : undefined}
+          onClick={() => test.mutate()}
+        >
           {test.isPending ? 'Testing…' : 'Test connection'}
         </button>
         {active ? (
@@ -164,6 +182,12 @@ function LifecycleActions({
         )}
       </div>
       {!active && !verified && <span className="hint muted">Connect is available after a successful test.</span>}
+      {testBlocked && (
+        <span className="hint muted">
+          Testing is off while connected: {c.providerName} allows one session per key, so a test would end the live
+          session. Disconnect first.
+        </span>
+      )}
       <ErrorAlert error={test.error ?? connect.error ?? disconnect.error} />
     </div>
   );
@@ -261,8 +285,8 @@ function HealthCard({
         </dl>
       )}
       <p className="muted" style={{ marginTop: '0.75rem' }}>
-        Until instrument subscriptions arrive (Phase 3), an open session carries only control and heartbeat messages: no
-        quotes.
+        An open session carries quotes only for instruments someone in your workspace is watching; the session
+        subscribes and unsubscribes them as watchlists change.
       </p>
     </section>
   );

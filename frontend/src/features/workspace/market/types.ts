@@ -1,6 +1,6 @@
 import type { Dec } from '../../../utils/decimal';
 
-export type AssetClass = 'IDX' | 'EQ' | 'FUT';
+export type AssetClass = 'IDX' | 'EQ' | 'FUT' | 'OPT' | 'OTH';
 
 export interface Instrument {
   id: string;
@@ -59,7 +59,7 @@ export interface Candle {
   volume: Dec;
 }
 
-/** A source of quotes, depth and candles. Phase 3 adds the realtime-hub source for real providers. */
+/** The in-browser demo source of quotes, depth and candles. Live quotes come from `LiveMarket` instead. */
 export interface MarketFeed {
   readonly kind: 'demo';
   instruments(): readonly Instrument[];

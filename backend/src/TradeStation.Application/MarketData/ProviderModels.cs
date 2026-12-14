@@ -51,6 +51,10 @@ public sealed record ProviderCapabilities(
 }
 
 /// <summary>Static description of an adapter: identity, configuration fields and capabilities.</summary>
+/// <param name="TestOpensSession">
+/// The connection test opens a full vendor session. For a vendor that allows one session per key, testing while
+/// the connection is connected would cut off the live session, so the platform refuses that test.
+/// </param>
 public sealed record ProviderDescriptor(
     string Code,
     string DisplayName,
@@ -62,7 +66,8 @@ public sealed record ProviderDescriptor(
     string? DocumentationUrl,
     IReadOnlyList<ProviderEnvironment> Environments,
     IReadOnlyList<ProviderField> Fields,
-    ProviderCapabilities Capabilities);
+    ProviderCapabilities Capabilities,
+    bool TestOpensSession = false);
 
 public sealed record RateLimitStatus(string Scope, int? Limit, int? Remaining, DateTimeOffset? ResetsAt);
 

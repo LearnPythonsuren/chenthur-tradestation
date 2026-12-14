@@ -45,6 +45,7 @@ x-api-env: &api-env
   LicenceSigning__PrivateKey: ${LICENCE_SIGNING_PRIVATE_KEY:?Run scripts/setup to create .env}
   Product__DemoMode: ${TS_DEMO_MODE:-false}
   MarketData__MockProviderEnabled: ${TS_MOCK_PROVIDER_ENABLED:-true}
+  MarketData__GlobalDataFeeds__Enabled: ${TS_GDF_ENABLED:-true}
   Frontend__BaseUrl: ${TS_PUBLIC_URL:-http://localhost:8080}
   Auth__RefreshCookieSecure: ${TS_REFRESH_COOKIE_SECURE:-true}
   Tenancy__DeploymentMode: ${TS_DEPLOYMENT_MODE:-Local}
@@ -150,16 +151,23 @@ services:
       args:
         PROJECT: TradeStation.Realtime
         VERSION: ${TS_VERSION:-0.1.0}
+    # Live quotes (Phase 3): reads entitlements and instruments from the database and quotes from Redis.
+    # It needs no encryption keys: it never sees provider credentials.
     environment:
       <<: *dotnet-env
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=tradestation;Username=tradestation;Password=${APP_DB_PASSWORD:?Run scripts/setup to create .env}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Run scripts/setup to create .env}
     healthcheck: *dotnet-healthcheck
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
 
-  # Holds one provider session per connected data connection (Phase 2). It needs the database and the
-  # data-encryption keys to decrypt each client's provider credentials, and nothing else of the API's secrets.
+  # Holds one provider session per connected data connection (Phase 2), syncs instrument lists and publishes
+  # normalised quotes to Redis (Phase 3). It needs the database and the data-encryption keys to decrypt each
+  # client's provider credentials, and nothing else of the API's secrets. Apart from the API's connection test, it is
+  # the only service that connects to market-data vendors.
   marketdata-worker:
     <<: *dotnet-service
     image: ${TS_IMAGE_PREFIX:-chenthur-tradestation}/marketdata-worker:${TS_VERSION:-0.1.0}
@@ -175,10 +183,13 @@ services:
       Secrets__KeyVersion: ${SECRETS_KEY_VERSION:-v1}
       Secrets__Keys__v1: ${SECRETS_KEY_V1:?Run scripts/setup to create .env}
       MarketData__MockProviderEnabled: ${TS_MOCK_PROVIDER_ENABLED:-true}
+      MarketData__GlobalDataFeeds__Enabled: ${TS_GDF_ENABLED:-true}
     healthcheck: *dotnet-healthcheck
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
   # Worker skeletons: they host health endpoints only until their roadmap phase.
   # Phase 3: history. Phase 4/5: analytics and strategy. Phase 6: execution.

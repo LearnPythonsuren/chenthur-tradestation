@@ -10,8 +10,9 @@ Three ways to run the same code:
 
 ## 1. Requirements
 
-Measured on the Phase 1 stack (all services idle, ~310 MB RAM in containers). Market data from
-Phase 3 will raise these; they will be re-measured then.
+Measured on the Phase 3 stack with one Mock data connection streaming to a browser: about 740 MB
+RAM in containers (API ~225 MB, market-data worker ~130 MB, realtime ~125 MB). Real feeds with many
+instruments and users need more; size the worker and realtime service by load.
 
 | | Minimum | Recommended |
 | --- | --- | --- |
@@ -88,9 +89,10 @@ PostgreSQL and Redis are never published. The cloud overlay refuses to start wit
 ## 5. Configuration reference
 
 `.env` is read by Docker Compose, which maps each value only to the services that need it: the
-workers get the Redis and telemetry settings, the realtime service also the JWT key, the API and
-the market-data worker get the database password and the data-encryption key (the worker opens
-provider sessions with stored credentials), and only the API gets the hashing and licence keys.
+workers get the Redis and telemetry settings, the realtime service also the JWT key and the database
+password (it checks entitlements before streaming quotes), the API and the market-data worker get
+the database password and the data-encryption key (the worker opens provider sessions with stored
+credentials), and only the API gets the hashing and licence keys.
 
 | `.env` variable | Service setting | Purpose |
 | --- | --- | --- |
@@ -99,6 +101,7 @@ provider sessions with stored credentials), and only the API gets the hashing an
 | `TS_DEPLOYMENT_MODE` | `Tenancy__DeploymentMode` | `Local`, `Hybrid` or `Cloud`, recorded on new workspaces |
 | `TS_DEMO_MODE` | `Product__DemoMode` | Shows a DEMO badge everywhere; never enables live data or trading |
 | `TS_MOCK_PROVIDER_ENABLED` | `MarketData__MockProviderEnabled` | Lists the synthetic Mock data provider (default `true`, for trying Data Connections). Set `false` in production |
+| `TS_GDF_ENABLED` | `MarketData__GlobalDataFeeds__Enabled` | Lists the GlobalDataFeeds adapter (default `true`; marked *Unverified*, see below). Set `false` to hide it |
 | `TS_PUBLIC_URL` | `Frontend__BaseUrl` | Address in e-mail links |
 | `TS_HTTP_PORT`, `TS_BIND_ADDRESS` | – | Published web port and interface |
 | `TS_TRUSTED_PROXY_CIDR` | nginx `set_real_ip_from` | Proxies allowed to report the client address |
@@ -113,6 +116,29 @@ provider sessions with stored credentials), and only the API gets the hashing an
 | `EMAIL_FROM`, `SMTP_*` | `Email__*` | Outgoing e-mail |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | same | Telemetry export, e.g. `http://otel-collector:4317` |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana | Monitoring profile only |
+
+### Market data and GlobalDataFeeds
+
+Each client connects their own provider account under **Data Connections**; nothing in `.env`
+holds a vendor key. For GlobalDataFeeds the client enters the WebSocket address and API key that
+the vendor issued to them, tests the connection (this reads their plan: exchanges, expiry, delayed
+exchanges) and connects. Quotes then appear in the workspace watchlist for instruments they add.
+
+- The adapter is **unverified**: it follows the vendor's public documentation and has not run
+  against their live service yet. Check the first session against the vendor's own terminal.
+- A GlobalDataFeeds key allows **one session at a time**. Do not use the same key in two
+  connections or in another application while connected; testing is disabled while connected.
+- The vendor documents `ws://` addresses, which are not encrypted. Ask for a `wss://` address. To
+  refuse `ws://` altogether, set `MarketData__GlobalDataFeeds__RequireEncryptedEndpoint=true` on
+  the `api` and `marketdata-worker` services.
+- Endpoints that resolve to private, loopback or reserved addresses are refused, so a connection
+  cannot reach services inside your network.
+- Instrument lists are downloaded after a session connects and refreshed at most every 12 hours
+  (`MarketData__InstrumentRefreshHours`).
+
+Realtime limits (`realtime` service): `Realtime__MaxSubscriptionsPerClient` (200),
+`Realtime__MaxInstrumentsPerCall` (50), `Realtime__FlushIntervalMilliseconds` (200). Per data
+connection: `MarketData__MaxSubscriptionsPerConnection` (500) on the market-data worker.
 
 Plans, prices, features, limits, trial length and grace periods are in
 `backend/src/TradeStation.Api/appsettings.json` (`Licensing` section) and can be overridden with
@@ -197,6 +223,9 @@ data volumes** (database, Redis, monitoring).
 | Signed out immediately when opening the app from another PC over plain http | The session cookie is `Secure`. Use https, or on a private network only set `TS_REFRESH_COOKIE_SECURE=false`. |
 | A service is `unhealthy` | `docker compose logs <service>`; the API refuses to start on missing or malformed keys and says which. |
 | A data connection stays *Waiting for the market-data worker* | `docker compose ps marketdata-worker` should be `healthy`; see `docker compose logs marketdata-worker`. |
+| The watchlist says *Connecting to live quotes…* or *Offline, retrying* | The browser cannot reach `/hubs/market`: `docker compose ps realtime` should be `healthy`; a proxy in front of nginx must pass WebSocket upgrades. |
+| A watchlist tile says the instrument cannot be served | The reason is shown: no licence, the data connection is not connected, or the provider account is not entitled to that exchange segment. Test the connection again to refresh its entitlements. |
+| GlobalDataFeeds: *closed this session because the same API key was used to open another one* | The vendor reported "Key already in use by other session": the key is open elsewhere (another connection, terminal or program). Close that session, then connect again; the platform does not retry this error on its own. |
 | A data connection reports `CREDENTIALS_UNREADABLE` | The stored credentials were encrypted with a key this installation no longer has (for example a database restored with a different `.env`). Replace the credentials on the connection's page. |
 
 ## 11. Developer setup (without Docker for the app)

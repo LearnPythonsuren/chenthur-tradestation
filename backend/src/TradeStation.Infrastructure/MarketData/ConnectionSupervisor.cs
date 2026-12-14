@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TradeStation.Application.MarketData;
+using TradeStation.Contracts.MarketData;
 
 namespace TradeStation.Infrastructure.MarketData;
 
@@ -11,17 +13,23 @@ namespace TradeStation.Infrastructure.MarketData;
 /// Runs in the market-data worker. Every few seconds it converges provider sessions on what clients asked for:
 /// it claims wanted connections with a database lease (so each session runs in exactly one worker), opens one
 /// session per connection (spec §4.4), renews leases and reports health, reconnects with exponential backoff and
-/// jitter, gives up on errors that retrying cannot fix, and closes sessions that are no longer wanted.
+/// jitter, gives up on errors that retrying cannot fix, and closes sessions that are no longer wanted. Each open
+/// session gets a <see cref="SessionPipeline"/> that subscribes what realtime clients want and publishes quotes.
 /// </summary>
 public sealed class ConnectionSupervisor(
     ProviderSessionStore store,
     IProviderRegistry registry,
     ProviderCredentialVault vault,
+    IMarketBus bus,
+    InstrumentMasterSynchronizer instruments,
+    IServiceScopeFactory scopes,
     IOptions<MarketDataOptions> options,
     TimeProvider clock,
     ILogger<ConnectionSupervisor> logger) : BackgroundService
 {
     private readonly ConcurrentDictionary<Guid, SessionRunner> _runners = new();
+    private readonly SemaphoreSlim _setup = new(1, 1);
+    private IAsyncDisposable? _interestSubscription;
 
     /// <summary>Identifies this worker in leases. Unique per process start.</summary>
     public string InstanceId { get; init; } = $"{Environment.MachineName}:{Environment.ProcessId}:{Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}";
@@ -31,11 +39,15 @@ public sealed class ConnectionSupervisor(
     /// <summary>Whether this worker currently runs a session for the connection.</summary>
     public bool IsRunning(Guid connectionId) => _runners.ContainsKey(connectionId);
 
+    /// <summary>The running session's pipeline, for tests and diagnostics.</summary>
+    public SessionPipeline? PipelineFor(Guid connectionId) => _runners.TryGetValue(connectionId, out var r) ? r.Pipeline : null;
+
     private TimeSpan Lease => TimeSpan.FromSeconds(Math.Max(5, options.Value.LeaseSeconds));
 
     /// <summary>One reconcile pass. Public so tests can drive the supervisor deterministically.</summary>
     public async Task ReconcileAsync(CancellationToken ct)
     {
+        await EnsureSetUpAsync(ct);
         var running = _runners.Keys.ToList();
         if (running.Count > 0)
         {
@@ -88,7 +100,7 @@ public sealed class ConnectionSupervisor(
                 continue;
             }
 
-            var runner = new SessionRunner(candidate, adapter, store, vault, options.Value, clock, logger, InstanceId);
+            var runner = new SessionRunner(candidate, adapter, store, vault, bus, instruments, scopes, options.Value, clock, logger, InstanceId);
             _runners[candidate.Id] = runner;
             runner.Start();
         }
@@ -97,6 +109,13 @@ public sealed class ConnectionSupervisor(
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
+        MarketDataMetrics.StopObserving(this);
+        if (_interestSubscription is { } subscription)
+        {
+            _interestSubscription = null;
+            await subscription.DisposeAsync();
+        }
+
         foreach (var (id, runner) in _runners.ToArray())
         {
             _runners.TryRemove(id, out _);
@@ -112,6 +131,40 @@ public sealed class ConnectionSupervisor(
         }
 
         logger.LogInformation("Market-data supervisor {Instance} stopped", InstanceId);
+    }
+
+    /// <summary>Once per supervisor: wake sessions when clients change what they watch, and register metrics.</summary>
+    private async Task EnsureSetUpAsync(CancellationToken ct)
+    {
+        if (_interestSubscription is not null)
+        {
+            return;
+        }
+
+        await _setup.WaitAsync(ct);
+        try
+        {
+            if (_interestSubscription is null)
+            {
+                MarketDataMetrics.Observe(this, () => (
+                    _runners.Count,
+                    _runners.Values.Sum(r => r.Pipeline?.Subscriptions ?? 0),
+                    _runners.Values.Sum(r => r.Pipeline?.StaleInstruments ?? 0)));
+                _interestSubscription = await bus.SubscribeInterestChangesAsync(id =>
+                {
+                    if (_runners.TryGetValue(id, out var runner))
+                    {
+                        runner.Pipeline?.Wake();
+                    }
+
+                    return ValueTask.CompletedTask;
+                }, ct);
+            }
+        }
+        finally
+        {
+            _setup.Release();
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -145,6 +198,9 @@ public sealed class ConnectionSupervisor(
         IMarketDataProvider adapter,
         ProviderSessionStore store,
         ProviderCredentialVault vault,
+        IMarketBus bus,
+        InstrumentMasterSynchronizer instruments,
+        IServiceScopeFactory scopes,
         MarketDataOptions options,
         TimeProvider clock,
         ILogger logger,
@@ -158,6 +214,8 @@ public sealed class ConnectionSupervisor(
         private volatile IMarketDataSession? _session;
 
         public Guid TenantId => candidate.TenantId;
+
+        public SessionPipeline? Pipeline { get; private set; }
 
         public bool Completed => _task.IsCompleted;
 
@@ -174,6 +232,7 @@ public sealed class ConnectionSupervisor(
 
         public async Task StopAsync()
         {
+            var wasRunning = !_task.IsCompleted;
             await _cts.CancelAsync();
             try
             {
@@ -182,6 +241,11 @@ public sealed class ConnectionSupervisor(
             catch (Exception ex) when (ex is OperationCanceledException or TimeoutException)
             {
                 // Cancelled or slow to close; the lease protects against a duplicate session.
+            }
+
+            if (wasRunning)
+            {
+                await PublishStateAsync("Disconnected", null);
             }
 
             Dispose();
@@ -230,12 +294,28 @@ public sealed class ConnectionSupervisor(
 
                     attempt = 0;
 
-                    // Phase 3 adds instrument subscriptions; they are re-sent here after every reconnect.
-                    await session.SubscribeAsync([], ct);
-                    await foreach (var e in session.ReadEventsAsync(ct))
+                    // A new session starts with nothing subscribed: the pipeline subscribes what clients want now.
+                    using var pipeline = new SessionPipeline(
+                        candidate.Id, candidate.TenantId, row.ProviderId, candidate.ProviderCode, session, adapter.Descriptor,
+                        bus, scopes, options, clock, logger);
+                    Pipeline = pipeline;
+                    using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    var background = Task.WhenAll(
+                        pipeline.RunAsync(sessionCts.Token),
+                        session is IInstrumentSource source ? SyncInstrumentsAsync(source, pipeline, sessionCts.Token) : Task.CompletedTask);
+                    try
                     {
-                        Interlocked.Increment(ref _events);
-                        Interlocked.Exchange(ref _lastEventTicks, e.ReceivedAtUtc.UtcTicks);
+                        await foreach (var e in session.ReadEventsAsync(ct))
+                        {
+                            Interlocked.Increment(ref _events);
+                            Interlocked.Exchange(ref _lastEventTicks, e.ReceivedAtUtc.UtcTicks);
+                            await pipeline.HandleAsync(e, ct);
+                        }
+                    }
+                    finally
+                    {
+                        await sessionCts.CancelAsync();
+                        await AwaitQuietlyAsync(background);
                     }
 
                     (code, message, retryable) = (ProviderErrorCodes.SessionLost, "The provider closed the session.", true);
@@ -270,8 +350,11 @@ public sealed class ConnectionSupervisor(
                 if (!retryable)
                 {
                     await store.MarkFailedAsync(candidate.Id, candidate.TenantId, owner, code, message, CancellationToken.None);
+                    await PublishStateAsync("Failed", message);
                     return;
                 }
+
+                await PublishStateAsync("Reconnecting", message);
 
                 attempt++;
                 var delay = ReconnectPolicy.Delay(
@@ -292,6 +375,70 @@ public sealed class ConnectionSupervisor(
                 {
                     return;
                 }
+            }
+        }
+
+        /// <summary>Downloads instrument lists that are due, then re-checks every hour while the session lives.</summary>
+        private async Task SyncInstrumentsAsync(IInstrumentSource source, SessionPipeline pipeline, CancellationToken ct)
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    var results = await instruments.SyncAsync(candidate.Id, candidate.ProviderCode, source, owner, ct);
+                    if (results.Any(r => r.Downloaded))
+                    {
+                        pipeline.Wake();
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning("Instrument sync for {ConnectionId} failed with {ExceptionType}", candidate.Id, ex.GetType().Name);
+                }
+
+                try
+                {
+                    await Task.Delay(TimeSpan.FromHours(1), clock, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+
+        private async Task AwaitQuietlyAsync(Task task)
+        {
+            try
+            {
+                await task;
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when the session ends.
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug("Session {ConnectionId} background work ended with {ExceptionType}", candidate.Id, ex.GetType().Name);
+            }
+        }
+
+        private async Task PublishStateAsync(string state, string? notice)
+        {
+            try
+            {
+                var pipeline = Pipeline;
+                var status = new FeedStatusDto(
+                    candidate.Id, candidate.ProviderCode, state, Stats.LastEventAt, 0, 0, 0, pipeline?.SequenceGapCount ?? 0, notice, clock.GetUtcNow());
+                await bus.PublishFeedStatusAsync(candidate.TenantId, status, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug("Feed status for {ConnectionId} not published ({ExceptionType})", candidate.Id, ex.GetType().Name);
             }
         }
 

@@ -1,7 +1,7 @@
 # Architecture
 
 Decisions and their reasons are in [`adr/`](adr/README.md). The OpenAPI document of the API is in
-[`api/openapi.json`](api/openapi.json) (53 operations; regenerate from a Development API at
+[`api/openapi.json`](api/openapi.json) (58 operations; regenerate from a Development API at
 `/swagger/v1/swagger.json`; Swagger UI is served at `/swagger` in Development only).
 
 ## Deployment view (Docker Compose)
@@ -14,8 +14,8 @@ flowchart LR
   end
   subgraph data [data network - internal, no internet route]
     api["api<br/>ASP.NET Core 8"]
-    rt["realtime<br/>SignalR hub"]
-    mdw["marketdata-worker<br/>provider sessions (leases)"]
+    rt["realtime<br/>SignalR hub /hubs/market<br/>(per-tenant quote fan-out)"]
+    mdw["marketdata-worker<br/>provider sessions (leases),<br/>subscriptions, quote pipeline"]
     w["workers ×4<br/>(skeletons until their phase)"]
     pg[("postgres 16<br/>app role, not superuser")]
     redis[("redis 7<br/>password required")]
@@ -26,6 +26,7 @@ flowchart LR
   api --> pg
   api --> redis
   rt --> redis
+  rt --> pg
   w --> redis
   mdw --> pg
   mdw --> redis
@@ -90,7 +91,7 @@ deploy/    Dockerfiles, nginx, PostgreSQL init, monitoring
 tests/e2e  browser and realtime checks against a running stack
 ```
 
-## Data model (Phases 1–2)
+## Data model (Phases 1–3)
 
 | Table | Holds | Tenant-scoped |
 | --- | --- | --- |
@@ -106,6 +107,10 @@ tests/e2e  browser and realtime checks against a running stack
 | `providers` | Provider catalogue synced from the registered adapters: code, availability, field schema | – (platform) |
 | `provider_connections` | A workspace's connection: provider, environment, settings, encrypted credentials (ciphertext, nonce, tag, key version), masked hints, selected segments, test result, desired state and status, session lease, health counters | yes |
 | `provider_entitlements` | Exchange, segment and data type the provider reported for the account at the last successful test, with validity | yes |
+| `exchanges` | Exchange code, name, country, timezone, segments; `MOCK` is marked synthetic | – (reference) |
+| `instruments` | Instrument master: stable UUID, exchange, segment, canonical symbol, name, type, expiry, strike, option type, lot and tick size, ISIN, `pg_trgm` search text | – (reference, read scoped by entitlement) |
+| `provider_instrument_mappings` | Provider's own exchange code, symbol and token for an instrument, with validity dates | – (reference) |
+| `instrument_master_syncs` | Per provider list: last download, row counts, sync lease | – (system) |
 
 Times are `timestamptz` in UTC; money is `numeric` (ADR 0007).
 
@@ -120,6 +125,9 @@ Times are `timestamptz` in UTC; money is `numeric` (ADR 0007).
 | `/api/v1/system/info` | product, version, deployment mode, demo mode, trading availability (both false) |
 | `/api/v1/providers` | list, `{code}/capabilities` — any workspace member |
 | `/api/v1/provider-connections` | list, get, health, entitlements (members); create, update, credentials (replace), test, connect, disconnect, delete (TenantOwner and IndividualClient). Secret fields are write-only |
+| `/api/v1/exchanges`, `/api/v1/instruments` | exchanges with the tenant's entitled segments; instrument search (`q`, exchange, segment, type, limit ≤ 50), lookup by id or up to 200 ids — only instruments the tenant's own connections are entitled to |
+| `/api/v1/market/quote/{instrumentId}` | last known quote, same entitlement checks (404 `NO_QUOTE_YET` before the first) |
+| `/hubs/market` (realtime) | SignalR: `Subscribe` (1–50 ids, 200 per client), `Unsubscribe`, `Ping`; pushes `quote` and `feedStatus`. Tenant from the token only |
 
 Errors always use `{"error":{"code","message","correlationId","details"}}`.
 
@@ -149,6 +157,34 @@ sequenceDiagram
   B->>A: GET /{id}/health (polled)
 ```
 
-Adapters live in `TradeStation.Infrastructure/MarketData`. Only the synthetic `MOCK` adapter is
-implemented; GlobalDataFeeds is listed without fields or endpoints until its official
-documentation and test credentials are available.
+Adapters live in `TradeStation.Infrastructure/MarketData`: the synthetic `MOCK` adapter and, since
+Phase 3, GlobalDataFeeds (unverified; see below).
+
+## Market-data engine (Phase 3)
+
+Decision record: [ADR 0010](adr/0010-market-data-engine.md).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (watchlist)
+  participant R as realtime (hub)
+  participant X as Redis
+  participant W as marketdata-worker
+  participant P as Provider session
+  B->>R: Subscribe([instrument ids]) over WebSocket
+  R->>R: licence, entitled connection, mapping, quota (per instrument)
+  R->>X: interest (gateway, connection → instruments), TTL 45 s
+  R-->>B: accepted, last quotes, refusals with reasons
+  X-->>W: interest changed
+  W->>P: subscribe union of interest (provider symbols)
+  P-->>W: vendor messages
+  W->>W: normalise, sequence/duplicate checks, quality flags
+  W->>X: publish ts:md:t:{tenant}; keep last quote
+  X-->>R: tenant channel
+  R-->>B: quote (conflated every 200 ms) to group q:{tenant}:{connection}:{instrument}
+  W->>X: feed status every 5 s → tenant group
+```
+
+Adapters: `MockMarketDataProvider` (synthetic, `MOCK` exchange) and `GlobalDataFeedsProvider`
+(`MarketData/GlobalDataFeeds/`: protocol, endpoint guard, client), marked **Unverified** until it
+has run against the vendor's live service with a customer's own key.

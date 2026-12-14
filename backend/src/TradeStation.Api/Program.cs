@@ -138,6 +138,7 @@ api.MapTenantEndpoints();
 api.MapLicenceEndpoints();
 api.MapAdminEndpoints();
 api.MapProviderEndpoints();
+api.MapMarketEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using TradeStation.Application.Common;
 using TradeStation.Application.MarketData;
@@ -160,15 +161,31 @@ public class ProviderCredentialVaultTests
 public class ProviderRegistryTests
 {
     [Fact]
-    public void Lists_documentation_required_providers_without_an_adapter()
+    public void Lists_globaldatafeeds_as_unverified_with_its_documented_fields()
     {
-        var registry = new ProviderRegistry([new MockMarketDataProvider(TimeProvider.System)], Options.Create(new MarketDataOptions()));
+        var options = Options.Create(new MarketDataOptions());
+        var registry = new ProviderRegistry(
+            [new MockMarketDataProvider(TimeProvider.System), new GlobalDataFeedsProvider(options, TimeProvider.System, NullLoggerFactory.Instance)], options);
         var gdf = registry.Find("globaldatafeeds");
         Assert.NotNull(gdf);
-        Assert.Equal(ProviderAvailability.DocumentationRequired, gdf.Availability);
-        Assert.Empty(gdf.Fields); // no guessed vendor fields
-        Assert.Null(registry.GetAdapter(GlobalDataFeedsProvider.Code));
+        Assert.Equal(ProviderAvailability.Unverified, gdf.Availability);
+        Assert.Equal(["endpoint", "apiKey"], gdf.Fields.Select(f => f.Key));
+        Assert.Equal(ProviderFieldKind.Secret, gdf.Fields.Single(f => f.Key == "apiKey").Kind);
+        Assert.False(gdf.IsSynthetic);
+        Assert.False(gdf.Capabilities.ProvidesSequenceNumbers);
+        Assert.Equal(1, gdf.Capabilities.Limits.MaxSessionsPerConnection);
+        Assert.True(gdf.TestOpensSession);
+        Assert.NotNull(registry.GetAdapter(GlobalDataFeedsProvider.Code));
         Assert.NotNull(registry.GetAdapter("mock"));
+    }
+
+    [Fact]
+    public void Globaldatafeeds_can_be_switched_off()
+    {
+        var options = Options.Create(new MarketDataOptions { GlobalDataFeeds = { Enabled = false } });
+        var registry = new ProviderRegistry([new GlobalDataFeedsProvider(options, TimeProvider.System, NullLoggerFactory.Instance)], options);
+        Assert.Null(registry.Find(GlobalDataFeedsProvider.Code));
+        Assert.Null(registry.GetAdapter(GlobalDataFeedsProvider.Code));
     }
 
     [Fact]

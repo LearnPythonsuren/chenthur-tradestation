@@ -56,6 +56,9 @@ public static class ProviderTestKit
             sp.GetRequiredService<ProviderSessionStore>(),
             sp.GetRequiredService<IProviderRegistry>(),
             sp.GetRequiredService<ProviderCredentialVault>(),
+            sp.GetRequiredService<IMarketBus>(),
+            sp.GetRequiredService<InstrumentMasterSynchronizer>(),
+            sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<IOptions<MarketDataOptions>>(),
             f.Clock,
             sp.GetRequiredService<ILogger<ConnectionSupervisor>>())

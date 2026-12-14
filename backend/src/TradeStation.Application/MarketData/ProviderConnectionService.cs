@@ -211,6 +211,13 @@ public sealed class ProviderConnectionService(
         var descriptor = registry.Find(c.ProviderCode);
         var adapter = registry.GetAdapter(c.ProviderCode) ?? throw ProviderUnavailable(descriptor);
         await RequireUsableProviderAsync(adapter.Descriptor, ct);
+        if (adapter.Descriptor.TestOpensSession && adapter.Descriptor.Capabilities.Limits.MaxSessionsPerConnection == 1
+            && c.DesiredState == ConnectionDesiredState.Connected)
+        {
+            throw AppException.Conflict(
+                "TEST_WHILE_CONNECTED",
+                $"{adapter.Descriptor.DisplayName} allows one session per key, so testing now would disconnect the live session. Disconnect first, then test.");
+        }
 
         var timeoutSeconds = Math.Max(1, options.Value.TestTimeoutSeconds);
         var started = clock.GetTimestamp();
@@ -402,7 +409,7 @@ public sealed class ProviderConnectionService(
 
     private async Task<Provider> RequireUsableProviderAsync(ProviderDescriptor descriptor, CancellationToken ct)
     {
-        if (descriptor.Availability != ProviderAvailability.Available)
+        if (!descriptor.Availability.IsUsable())
         {
             throw ProviderUnavailable(descriptor);
         }

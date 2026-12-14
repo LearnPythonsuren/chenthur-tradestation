@@ -39,6 +39,16 @@ public interface IAppDbContext
 
     DbSet<ProviderEntitlement> ProviderEntitlements { get; }
 
+    /// <summary>Venues. Global reference data.</summary>
+    DbSet<Exchange> Exchanges { get; }
+
+    /// <summary>Canonical instruments. Global reference data; callers filter by the tenant's entitlements.</summary>
+    DbSet<Instrument> Instruments { get; }
+
+    DbSet<ProviderInstrumentMapping> ProviderInstrumentMappings { get; }
+
+    DbSet<InstrumentMasterSync> InstrumentMasterSyncs { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     bool IsUniqueViolation(DbUpdateException exception);

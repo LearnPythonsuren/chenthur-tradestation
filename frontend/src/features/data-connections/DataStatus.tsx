@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom';
 import { summarize, useConnections, useHasLiveConnection } from './model';
 
 /**
- * The top-bar data status. It reports the customer's own connection and nothing more: a Phase 2
- * session carries no quotes, so it never suggests that prices are flowing.
+ * The top-bar data status. It reports the customer's own connection; whether quotes are flowing is shown by the
+ * watchlist and the status panel, which see the live stream itself.
  */
 export function DataStatusChip() {
   const connections = useConnections();
   const s = summarize(connections.data ?? []);
-  const quotesNote = 'Quotes appear once instrument subscriptions arrive (Phase 3).';
+  const quotesNote = 'Add instruments to a workspace watchlist to stream their quotes.';
   let tone = 'var(--text-muted)';
   let text = 'No data connection';
   let title = 'Connect your own authorized provider under Data Connections.';
@@ -45,10 +45,7 @@ export function NoMarketData({ children }: { children: React.ReactNode }) {
     <>
       <p>{children}</p>
       {live ? (
-        <p>
-          Your data connection is open, but instrument subscriptions and quotes arrive in Phase 3. Nothing is simulated
-          meanwhile.
-        </p>
+        <p>Your data connection is open. Live quotes stream to the workspace watchlist; nothing is simulated.</p>
       ) : (
         <p>
           Connect your own authorized provider under <Link to="/data-connections">Data Connections</Link>.

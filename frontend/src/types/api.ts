@@ -215,7 +215,8 @@ export interface ProviderDto {
   displayName: string;
   type: string;
   description: string;
-  availability: 'Available' | 'DocumentationRequired';
+  /** Unverified: built from the vendor's public documentation, not yet tested against the live service. */
+  availability: 'Available' | 'DocumentationRequired' | 'Unverified';
   availabilityNote: string | null;
   enabled: boolean;
   /** Simulators that never deliver real market data. */
@@ -223,6 +224,8 @@ export interface ProviderDto {
   documentationUrl: string | null;
   environments: ProviderEnvironment[];
   fields: ProviderFieldDto[];
+  /** One session per key: a test would end the live session, so the API refuses tests while connected. */
+  testRequiresDisconnect: boolean;
 }
 
 export interface SegmentCapabilityDto {
@@ -363,4 +366,119 @@ export interface ProviderEntitlementDto {
   source: 'ProviderReported' | 'Declared';
   verifiedAt: string | null;
   effective: boolean;
+}
+
+// Instruments and market data (Phase 3). Prices and quantities are decimal strings; times are UTC ISO-8601.
+
+export interface ExchangeSegmentDto {
+  code: string;
+  name: string;
+}
+
+export interface ExchangeDto {
+  code: string;
+  name: string;
+  countryCode: string | null;
+  timezone: string;
+  synthetic: boolean;
+  /** Segments the tenant's own data connections are entitled to. */
+  segments: ExchangeSegmentDto[];
+}
+
+export type InstrumentType = 'Equity' | 'Index' | 'Future' | 'Option' | 'Other';
+
+export interface InstrumentDto {
+  id: string;
+  exchangeCode: string;
+  segmentCode: string;
+  symbol: string;
+  name: string;
+  assetClass: string;
+  instrumentType: InstrumentType;
+  quoteCurrency: string;
+  /** yyyy-MM-dd in the exchange's calendar. */
+  expiryDate: string | null;
+  strikePrice: string | null;
+  optionType: 'Call' | 'Put' | null;
+  lotSize: string | null;
+  tickSize: string | null;
+  isin: string | null;
+  underlying: string | null;
+  active: boolean;
+  synthetic: boolean;
+}
+
+export interface InstrumentSearchResponse {
+  items: InstrumentDto[];
+  truncated: boolean;
+}
+
+/** Quality flags the platform attaches to a quote. */
+export type QuoteQuality =
+  'Synthetic' | 'NoExchangeTimestamp' | 'NoSequenceNumber' | 'SequenceGap' | 'Delayed' | string;
+
+export interface MarketQuoteDto {
+  instrumentId: string;
+  providerConnectionId: string;
+  providerCode: string;
+  last: string | null;
+  lastQuantity: string | null;
+  bid: string | null;
+  bidQuantity: string | null;
+  ask: string | null;
+  askQuantity: string | null;
+  open: string | null;
+  high: string | null;
+  low: string | null;
+  close: string | null;
+  previousClose: string | null;
+  change: string | null;
+  changePercent: string | null;
+  volume: string | null;
+  turnover: string | null;
+  averagePrice: string | null;
+  openInterest: string | null;
+  openInterestChange: string | null;
+  /** Provider-reported exchange time; null when the provider sends none. Never the receive time. */
+  exchangeTimestampUtc: string | null;
+  providerTimestampUtc: string | null;
+  receivedAtUtc: string;
+  publishedAtUtc: string;
+  sequenceNumber: number | null;
+  quality: QuoteQuality[];
+}
+
+export type FeedState = 'Connected' | 'Stale' | 'Reconnecting' | 'Disconnected' | string;
+
+export interface FeedStatusDto {
+  providerConnectionId: string;
+  providerCode: string;
+  state: FeedState;
+  lastEventAtUtc: string | null;
+  subscriptions: number;
+  pendingSubscriptions: number;
+  staleInstruments: number;
+  sequenceGaps: number;
+  notice: string | null;
+  atUtc: string;
+}
+
+export interface SubscriptionRejectionDto {
+  instrumentId: string;
+  code: string;
+  message: string;
+}
+
+export interface SubscribeResultDto {
+  accepted: string[];
+  snapshots: MarketQuoteDto[];
+  rejected: SubscriptionRejectionDto[];
+  subscribed: number;
+  limit: number;
+}
+
+export interface PingResultDto {
+  serverTimeUtc: string;
+  subscriptions: number;
+  limit: number;
 }

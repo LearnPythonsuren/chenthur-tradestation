@@ -5,10 +5,15 @@ import type {
   CreateProviderConnectionRequest,
   DeviceDto,
   EntitlementsDto,
+  ExchangeDto,
+  InstrumentDto,
+  InstrumentSearchResponse,
+  InstrumentType,
   IssueLicenceRequest,
   IssueLicenceResponse,
   LicenceDto,
   LoginResponse,
+  MarketQuoteDto,
   MeResponse,
   MemberDto,
   MfaConfirmResponse,
@@ -140,4 +145,30 @@ export const connectionApi = {
   remove: (id: string) => request<undefined>(connectionPath(id), { method: 'DELETE' }),
   health: (id: string) => request<ProviderConnectionHealthDto>(`${connectionPath(id)}/health`),
   entitlements: (id: string) => request<ProviderEntitlementDto[]>(`${connectionPath(id)}/entitlements`),
+};
+
+export interface InstrumentSearchParams {
+  q: string;
+  exchange?: string;
+  segment?: string;
+  type?: InstrumentType;
+  limit?: number;
+}
+
+/** Instruments and quotes the tenant's own data connections are entitled to. */
+export const marketApi = {
+  exchanges: () => request<ExchangeDto[]>('/exchanges'),
+  search: (params: InstrumentSearchParams, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ q: params.q });
+    if (params.exchange) query.set('exchange', params.exchange);
+    if (params.segment) query.set('segment', params.segment);
+    if (params.type) query.set('type', params.type);
+    if (params.limit) query.set('limit', String(params.limit));
+    return request<InstrumentSearchResponse>(`/instruments/search?${query.toString()}`, { signal });
+  },
+  instrument: (id: string) => request<InstrumentDto>(`/instruments/${encodeURIComponent(id)}`),
+  /** At most 200 ids per call. */
+  instruments: (ids: readonly string[]) =>
+    request<InstrumentDto[]>(`/instruments?ids=${ids.map(encodeURIComponent).join(',')}`),
+  quote: (instrumentId: string) => request<MarketQuoteDto>(`/market/quote/${encodeURIComponent(instrumentId)}`),
 };

@@ -13,11 +13,12 @@ internal static class ProviderMapping
         d.Description,
         d.Availability.ToString(),
         d.AvailabilityNote,
-        enabled && d.Availability == ProviderAvailability.Available,
+        enabled && d.Availability.IsUsable(),
         d.IsSynthetic,
         d.DocumentationUrl,
         d.Environments.Select(e => e.ToString()).ToList(),
-        d.Fields.Select(f => new ProviderFieldDto(f.Key, f.Label, f.Kind == ProviderFieldKind.Secret ? "secret" : "text", f.Required, f.MinLength, f.MaxLength, f.Help)).ToList());
+        d.Fields.Select(f => new ProviderFieldDto(f.Key, f.Label, f.Kind == ProviderFieldKind.Secret ? "secret" : "text", f.Required, f.MinLength, f.MaxLength, f.Help)).ToList(),
+        d.TestOpensSession && d.Capabilities.Limits.MaxSessionsPerConnection == 1);
 
     public static ProviderCapabilitiesDto ToDto(string providerCode, bool synthetic, ProviderCapabilities c) => new(
         providerCode,

@@ -32,6 +32,40 @@ export function hasAccessToken(): boolean {
   return accessToken !== null;
 }
 
+/** Seconds since the epoch at which a JWT expires, or null if it cannot be read. Not a validity check. */
+function expiresAt(token: string): number | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const json = atob(
+      part
+        .replace(/-/g, '+')
+        .replace(/_/g, '/')
+        .padEnd(Math.ceil(part.length / 4) * 4, '='),
+    );
+    const exp = (JSON.parse(json) as { exp?: unknown }).exp;
+    return typeof exp === 'number' ? exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * An access token for the realtime hub, which cannot retry a request after a 401 the way `request` does.
+ * Refreshes first when the token is missing or expires within a minute; throws when the session is over.
+ */
+export async function freshAccessToken(): Promise<string> {
+  const exp = accessToken ? expiresAt(accessToken) : null;
+  if (!accessToken || (exp !== null && exp * 1000 - Date.now() < 60_000)) {
+    await refreshSession();
+  }
+  if (!accessToken) {
+    expiredListeners.forEach((listener) => listener());
+    throw new ApiError(401, { code: 'SESSION_EXPIRED', message: 'Your session has ended. Sign in again.' });
+  }
+  return accessToken;
+}
+
 /** Called when the session can no longer be refreshed (signed out elsewhere, revoked or expired). */
 export function onSessionExpired(listener: () => void): () => void {
   expiredListeners.add(listener);

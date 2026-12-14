@@ -38,13 +38,38 @@ public interface IMarketDataSession : IAsyncDisposable
     Task DisconnectAsync(CancellationToken ct);
 }
 
-/// <param name="ProviderToken">The vendor's own token or symbol for the instrument (spec §5.3).</param>
+/// <param name="ProviderExchange">The vendor's exchange code for the instrument (for example NFO).</param>
+/// <param name="ProviderSymbol">The vendor's own identifier the subscription request needs (spec §5.3).</param>
 public sealed record InstrumentSubscription(
     Guid InstrumentId,
     string ExchangeCode,
     string SegmentCode,
-    string ProviderToken,
+    string ProviderExchange,
+    string ProviderSymbol,
     IReadOnlyList<MarketDataType> DataTypes);
+
+/// <summary>
+/// Optional session capability: the provider can list its instruments (spec §2.3 instrument master). The worker
+/// downloads lists through the open session because some vendors allow only one session per key.
+/// </summary>
+public interface IInstrumentSource
+{
+    /// <summary>The vendor's list code for a canonical exchange and segment, or null if it has none.</summary>
+    string? ListCodeFor(string exchangeCode, string segmentCode);
+
+    Task<IReadOnlyList<ProviderInstrument>> GetInstrumentsAsync(string listCode, CancellationToken ct);
+}
+
+/// <summary>One instrument as a provider lists it, already mapped to canonical exchange, segment and symbol.</summary>
+public sealed record ProviderInstrument(
+    string ProviderExchange,
+    string ProviderSymbol,
+    string? ProviderToken,
+    string? ProviderShortSymbol,
+    string ExchangeCode,
+    string SegmentCode,
+    string CanonicalSymbol,
+    InstrumentDetails Details);
 
 public enum MarketEventType
 {

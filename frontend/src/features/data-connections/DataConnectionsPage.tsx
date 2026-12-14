@@ -4,7 +4,7 @@ import type { ProviderDto } from '../../types/api';
 import { formatDateTime } from '../../utils/time';
 import { useMe } from '../auth/AuthProvider';
 import { canManageDataConnections, useConnectionAllowance, useConnections, useProviders } from './model';
-import { ConnectionStatusBadge, SyntheticBadge } from './parts';
+import { ConnectionStatusBadge, SyntheticBadge, UnverifiedBadge } from './parts';
 
 export function DataSeparationNotice() {
   return (
@@ -131,7 +131,9 @@ function ProviderCard({ provider: p, canAdd }: { provider: ProviderDto; canAdd: 
         <h3>
           {p.displayName} {p.synthetic && <SyntheticBadge />}
         </h3>
-        {p.enabled ? (
+        {p.enabled && p.availability === 'Unverified' ? (
+          <UnverifiedBadge />
+        ) : p.enabled ? (
           <span className="badge badge-success">Available</span>
         ) : (
           <span className="badge badge-warning">Not available yet</span>

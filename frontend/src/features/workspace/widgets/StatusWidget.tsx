@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { StatusBadge } from '../../../components/ui';
 import { licenceApi, systemApi } from '../../../services/api';
 import { ApiError } from '../../../services/http';
-import { formatDate } from '../../../utils/time';
+import { formatDate, formatDateTime } from '../../../utils/time';
 import { useMe } from '../../auth/AuthProvider';
 import { summarize, useConnections } from '../../data-connections/model';
+import type { LiveMarket } from '../market/liveMarket';
 import { useLiveMarket } from '../market/MarketProvider';
 import { Panel, type FrameProps } from '../Panel';
 
@@ -57,10 +58,11 @@ export function StatusWidget({ frame }: { frame: FrameProps }) {
               Demo simulator · updated {ago(market.feed.updatedAt())}
               <div className="muted">Simulated in this browser; no exchange time.</div>
             </>
+          ) : market.mode === 'live' ? (
+            <LiveFeedStatus live={market.live} names={new Map(connections.data?.map((c) => [c.id, c.displayName]))} />
           ) : data.connected.length > 0 ? (
             <>
               {data.connected.map((c) => c.displayName).join(', ')} connected <Link to="/data-connections">Manage</Link>
-              <div className="muted">Session open; quotes arrive with instrument subscriptions (Phase 3).</div>
             </>
           ) : data.total > 0 ? (
             <>
@@ -93,5 +95,45 @@ export function StatusWidget({ frame }: { frame: FrameProps }) {
         <Link to="/getting-started">Getting started and modules</Link>
       </p>
     </Panel>
+  );
+}
+
+const HUB_LABEL = {
+  idle: 'Not started',
+  connecting: 'Connecting…',
+  connected: 'Live',
+  reconnecting: 'Reconnecting…',
+  disconnected: 'Offline, retrying',
+} as const;
+
+function LiveFeedStatus({ live, names }: { live: LiveMarket; names: Map<string, string> }) {
+  const me = useMe();
+  const rtt = live.roundTripMs();
+  const feeds = live.feeds();
+  return (
+    <>
+      Quote stream: {HUB_LABEL[live.state()]}
+      {rtt !== null && <span className="muted"> · {rtt} ms round trip</span>} <Link to="/data-connections">Manage</Link>
+      <div className="muted">
+        Watching {live.watched().length}
+        {live.limit() !== null && ` of at most ${live.limit()}`} instruments.
+      </div>
+      {feeds.length === 0 ? (
+        <div className="muted">No feed status received yet.</div>
+      ) : (
+        <ul className="feed-list">
+          {feeds.map((f) => (
+            <li key={f.connectionId}>
+              <strong>{names.get(f.connectionId) ?? f.providerCode}</strong>: {f.state}
+              {f.lastEventAt !== null &&
+                ` · last message ${formatDateTime(new Date(f.lastEventAt).toISOString(), me.timezone, true)}`}
+              {f.staleInstruments > 0 && ` · ${f.staleInstruments} quiet`}
+              {f.sequenceGaps > 0 && ` · ${f.sequenceGaps} sequence gaps`}
+              {f.notice && <div className="muted">Provider: {f.notice}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

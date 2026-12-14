@@ -77,8 +77,8 @@ export function OverviewPage() {
                 <Link to="/data-connections">Manage</Link>
               </p>
               <p className="muted">
-                Instrument subscriptions and quotes arrive in Phase 3. Until then no prices are shown, and nothing is
-                simulated outside demo mode.
+                Live quotes stream to the <Link to="/">workspace</Link> watchlist for instruments your connections are
+                entitled to. Nothing is simulated outside demo mode.
               </p>
             </>
           )}

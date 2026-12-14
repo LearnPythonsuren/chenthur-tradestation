@@ -8,7 +8,7 @@ import { useMe } from '../auth/AuthProvider';
 import { DataSeparationNotice } from './DataConnectionsPage';
 import { canManageDataConnections, CONNECTIONS_KEY, useProviders } from './model';
 import { splitFields, validateFields, type FieldValues } from './fields';
-import { CredentialFields, SyntheticBadge } from './parts';
+import { CredentialFields, SyntheticBadge, UnverifiedBadge } from './parts';
 
 export function AddConnectionPage() {
   const me = useMe();
@@ -113,6 +113,7 @@ function AddConnectionForm({
             />
             <span>
               <strong>{p.displayName}</strong> {p.synthetic && <SyntheticBadge />}
+              {p.availability === 'Unverified' && <UnverifiedBadge />}
               <span className="muted"> {p.description}</span>
             </span>
           </label>
@@ -134,6 +135,11 @@ function AddConnectionForm({
           {provider.synthetic && (
             <div className="alert alert-warning">
               {provider.displayName} is a simulator for trying the connection flow. It never delivers real market data.
+            </div>
+          )}
+          {provider.availability === 'Unverified' && provider.availabilityNote && (
+            <div className="alert alert-warning" role="note">
+              {provider.availabilityNote}
             </div>
           )}
           <div className="form-row">

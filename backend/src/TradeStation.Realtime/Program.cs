@@ -1,12 +1,14 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
+using TradeStation.Application.Abstractions;
+using TradeStation.Infrastructure;
+using TradeStation.Infrastructure.Persistence;
+using TradeStation.Realtime.Market;
 using TradeStation.ServiceDefaults;
 
-// Realtime fan-out service. Phase 1 ships the authenticated, tenant-scoped hub skeleton only;
-// market-data subscriptions, quotas, gap detection and the Redis backplane arrive in Phase 3.
+// Realtime gateway (spec §7.8): authenticated SignalR hub for live quotes and feed health. It reads entitlements
+// from the database and quotes from the market bus (Redis in deployments); it never talks to a vendor itself.
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("tradestation-realtime");
 
@@ -46,20 +48,30 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         },
     };
 });
-builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("tenant-member", p => p.RequireAuthenticatedUser().RequireClaim("tid"));
+    .AddPolicy(RealtimePolicies.TenantMember, p => p.RequireAuthenticatedUser().RequireClaim(RealtimePolicies.TenantClaim));
 builder.Services.AddSignalR(o =>
 {
     o.MaximumReceiveMessageSize = 32 * 1024;
     o.KeepAliveInterval = TimeSpan.FromSeconds(15);
     o.ClientTimeoutInterval = TimeSpan.FromSeconds(45);
+    o.MaximumParallelInvocationsPerClient = 1;
 });
 
+// Database (entitlements, instruments) and the market bus. No user context: the hub passes the tenant from the
+// validated token to every query explicitly.
+builder.Services.AddScoped<IRequestContext, SystemRequestContext>();
+builder.Services.AddInfrastructureCore(builder.Configuration);
+builder.Services.Configure<RealtimeOptions>(builder.Configuration.GetSection(RealtimeOptions.Section));
+builder.Services.AddSingleton<SubscriptionRegistry>();
+builder.Services.AddSingleton<MarketFanout>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MarketFanout>());
+
+var health = builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("postgres", tags: [ServiceDefaultsExtensions.ReadyTag]);
 var redis = builder.Configuration["Redis:ConnectionString"];
 if (!string.IsNullOrWhiteSpace(redis))
 {
-    builder.Services.AddHealthChecks().AddRedis(redis, "redis", tags: [ServiceDefaultsExtensions.ReadyTag]);
+    health.AddRedis(redis, "redis", tags: [ServiceDefaultsExtensions.ReadyTag]);
 }
 
 var app = builder.Build();
@@ -67,31 +79,11 @@ app.UseServiceDefaults();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapServiceHealth();
-app.MapHub<MarketHub>("/hubs/market").RequireAuthorization("tenant-member");
+app.MapHub<MarketHub>("/hubs/market").RequireAuthorization(RealtimePolicies.TenantMember);
 await app.RunAsync();
 
-/// <summary>
-/// Each connection joins only its own tenant's group, derived from the validated token. A client can
-/// never name a tenant, so feeds cannot cross tenants. Subscriptions are added in Phase 3.
-/// </summary>
-[Authorize(Policy = "tenant-member")]
-internal sealed class MarketHub(TimeProvider clock) : Hub
+namespace TradeStation.Realtime
 {
-    public static string TenantGroup(string tenantId) => $"tenant:{tenantId}";
-
-    public override async Task OnConnectedAsync()
-    {
-        var tenantId = Context.User?.FindFirst("tid")?.Value;
-        if (string.IsNullOrEmpty(tenantId))
-        {
-            Context.Abort();
-            return;
-        }
-
-        await Groups.AddToGroupAsync(Context.ConnectionId, TenantGroup(tenantId));
-        await base.OnConnectedAsync();
-    }
-
-    /// <summary>Heartbeat: lets clients measure round-trip latency and confirm authorization.</summary>
-    public object Ping() => new { serverTimeUtc = clock.GetUtcNow(), status = "skeleton", plannedPhase = "Phase 3" };
+    /// <summary>Marks this assembly for test hosts (WebApplicationFactory).</summary>
+    public sealed class RealtimeAssemblyMarker;
 }

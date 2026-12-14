@@ -223,4 +223,42 @@ public class ProviderSecurityTests(ApiFactory f) : IClassFixture<ApiFactory>
         Assert.Equal("TestFailed", result.Connection.Status);
         Assert.Equal(0, result.EntitlementCount);
     }
+
+    [Theory]
+    [InlineData("ws://127.0.0.1:6379")] // the platform's own Redis
+    [InlineData("ws://169.254.169.254/")] // cloud metadata
+    [InlineData("ws://10.0.0.5:5432")] // a private database
+    [InlineData("ws://localhost:8080")]
+    public async Task A_vendor_endpoint_cannot_point_at_internal_services(string endpoint)
+    {
+        var user = await f.CreateUserAsync();
+        var created = await (await user.Client.PostAsJsonAsync(Base, GdfRequest(endpoint))).ReadAsync<ProviderConnectionDto>(HttpStatusCode.Created);
+        var result = await user.TestConnectionAsync(created.Id);
+        Assert.False(result.Succeeded);
+        Assert.Equal("PROVIDER_INVALID_CONFIGURATION", result.ErrorCode);
+        Assert.Contains("private, loopback or reserved", result.Connection.LastTest!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_one_session_provider_cannot_be_tested_while_connected()
+    {
+        var user = await f.CreateUserAsync();
+        var created = await (await user.Client.PostAsJsonAsync(Base, GdfRequest("wss://feed.example.com:4575"))).ReadAsync<ProviderConnectionDto>(HttpStatusCode.Created);
+        await f.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<AppDbContext>();
+            var row = await db.ProviderConnections.IgnoreQueryFilters().SingleAsync(c => c.Id == created.Id);
+            row.RecordTestResult(true, null, "ok", 10, null, f.Clock.GetUtcNow());
+            row.RequestConnect(f.Clock.GetUtcNow());
+            return await db.SaveChangesAsync();
+        });
+
+        // Testing would open a second session with the same key and cut off the live one.
+        await (await user.Client.PostAsync($"{Base}/{created.Id}/test", null)).ExpectErrorAsync(HttpStatusCode.Conflict, "TEST_WHILE_CONNECTED");
+    }
+
+    private static CreateProviderConnectionRequest GdfRequest(string endpoint) =>
+        new("GLOBALDATAFEEDS", "GDF " + Guid.NewGuid().ToString("N")[..8], "Live",
+            new Dictionary<string, string> { ["endpoint"] = endpoint },
+            new Dictionary<string, string> { ["apiKey"] = "gdf-test-key-0001" });
 }

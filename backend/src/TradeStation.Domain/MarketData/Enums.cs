@@ -13,6 +13,19 @@ public enum ProviderAvailability
     /// <summary>Listed so clients can see it is planned, but no adapter exists. It needs the vendor's official
     /// documentation, test credentials and confirmation that the client's agreement permits the use (spec §5.4).</summary>
     DocumentationRequired = 1,
+
+    /// <summary>
+    /// Usable, but built from the vendor's public documentation and not yet verified against the live API. Clients
+    /// see a warning and must test with their own credentials (spec §0 rule 8).
+    /// </summary>
+    Unverified = 2,
+}
+
+public static class ProviderAvailabilityExtensions
+{
+    /// <summary>Clients can create and connect connections for the provider.</summary>
+    public static bool IsUsable(this ProviderAvailability availability) =>
+        availability is ProviderAvailability.Available or ProviderAvailability.Unverified;
 }
 
 public enum ProviderEnvironment

@@ -55,4 +55,4 @@ const result = await new Promise((resolve, reject) => {
   };
 });
 if (!result?.serverTimeUtc) throw new Error(`unexpected Ping result: ${JSON.stringify(result)}`);
-ok(`WebSocket through the front end works; hub status "${result.status}" (planned: ${result.plannedPhase})`);
+ok(`WebSocket through the front end works; Ping answered (${result.subscriptions} of ${result.limit} subscriptions)`);
